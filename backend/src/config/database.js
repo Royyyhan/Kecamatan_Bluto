@@ -54,10 +54,20 @@ async function ensureSuratUrgencyColumn() {
   }
 }
 
+async function ensureSuratGeneratedDocumentColumn() {
+  const [columns] = await pool.execute("SHOW COLUMNS FROM surat_applications LIKE 'generated_document_path'");
+  if (columns.length === 0) {
+    await pool.execute(
+      'ALTER TABLE surat_applications ADD COLUMN generated_document_path VARCHAR(500) NULL AFTER document_path'
+    );
+  }
+}
+
 module.exports = {
   pool,
   testDatabaseConnection,
   ensureNotificationsTable,
   ensureSuratUrgencyColumn,
+  ensureSuratGeneratedDocumentColumn,
 };
 
