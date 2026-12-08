@@ -21,7 +21,6 @@ router.get('/reports', dashboardController.exportAdminReport);
 // Manajemen E-Surat
 router.get('/surat', suratController.adminListSurat);
 router.patch('/surat/:id/status', suratController.adminUpdateSuratStatus);
-router.get('/surat/:id/draft-pdf', suratController.adminDownloadGeneratedSuratDraft);
 router.post('/surat/:id/document', uploadSuratHasil.array('document', 10), suratController.adminUploadSuratDocument);
 
 // Manajemen Emergency

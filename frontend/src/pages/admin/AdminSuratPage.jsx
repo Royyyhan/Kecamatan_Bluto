@@ -99,11 +99,11 @@ export default function AdminSuratPage() {
     if (!detail) return;
     setSaving(true);
     try {
-      const res = await api.patch(`/admin/surat/${detail.id}/status`, {
+      await api.patch(`/admin/surat/${detail.id}/status`, {
         status: newStatus,
         catatan_admin: catatanAdmin,
       });
-      showToast(res.data?.message || 'Status pengajuan surat berhasil diperbarui.');
+      showToast('Status pengajuan surat berhasil diperbarui.');
       await openDetail(detail.id);
       loadSurat(page, statusFilter, typeFilter, search);
     } catch (err) {
@@ -316,27 +316,6 @@ export default function AdminSuratPage() {
             </div>
 
             {/* File Lampiran / Hasil */}
-            {detail.draft_document_available && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-bold text-emerald-900">Draf PDF dari template surat resmi</p>
-                  <p className="text-xs text-emerald-800 mt-1">Periksa isian, lalu cetak untuk ditandatangani Kepala Desa. Draf ini belum menjadi dokumen final untuk warga.</p>
-                </div>
-                <a
-                  href={`${apiBase}/admin/surat/${detail.id}/draft-pdf`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800"
-                >
-                  <Download className="w-4 h-4" /> Unduh draf PDF
-                </a>
-              </div>
-            )}
-            {detail.status === 'Disetujui' && !detail.draft_document_available && !detail.template_available && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-                Template resmi untuk jenis layanan ini belum tersedia di sistem. Petugas dapat mengunggah dokumen hasil setelah menyiapkannya.
-              </div>
-            )}
             {(detail.lampiran_files?.length > 0 || detail.document_files?.length > 0) && (
               <div className="space-y-3">
                 {detail.lampiran_files?.length > 0 && (
