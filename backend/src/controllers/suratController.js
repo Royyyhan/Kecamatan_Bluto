@@ -7,6 +7,7 @@ const { safeJsonParse } = require('../utils/slugify');
 const { recordAuditLog } = require('../utils/auditLogger');
 const { notifyAdmins, notifyUser } = require('../utils/notifications');
 const { toPrivateUploadPath, resolvePrivateFile } = require('../middlewares/upload');
+const { getTemplateSpec, getAdditionalFormFields, prepareOfficialLetter, generateOfficialLetterPdf } = require('../services/officialLetterGenerator');
 
 function parseFileList(raw) {
   if (!raw) return [];
@@ -45,18 +46,26 @@ function serializeUploadedFiles(files, folder) {
 }
 
 function formatServiceType(row) {
+  const currentSchema = safeJsonParse(row.form_schema, []);
+  const knownFields = new Set(currentSchema.map((field) => field.name));
+  const officialFields = getAdditionalFormFields(row.kode_layanan)
+    .filter((field) => !knownFields.has(field.name));
   return {
     ...row,
     persyaratan: safeJsonParse(row.persyaratan, []),
-    form_schema: safeJsonParse(row.form_schema, []),
+    form_schema: [...currentSchema, ...officialFields],
+    template_available: Boolean(getTemplateSpec(row.kode_layanan)),
   };
 }
 
 function formatSuratRow(row) {
+  const { generated_document_path: generatedDocumentPath, ...safeRow } = row;
   const lampiranList = parseFileList(row.lampiran_path);
   const documentList = parseFileList(row.document_path);
   return {
-    ...row,
+    ...safeRow,
+    draft_document_available: Boolean(generatedDocumentPath),
+    template_available: Boolean(getTemplateSpec(row.kode_layanan)),
     form_data: safeJsonParse(row.form_data, {}),
     persyaratan: row.persyaratan ? safeJsonParse(row.persyaratan, []) : undefined,
     form_schema: row.form_schema ? safeJsonParse(row.form_schema, []) : undefined,
@@ -163,7 +172,7 @@ async function getSuratDetail(req, res, next) {
   try {
     const id = Number(req.params.id);
     const [rows] = await pool.execute(
-      `SELECT sa.*, st.nama_layanan, st.kategori AS kategori_layanan, st.persyaratan, st.form_schema,
+      `SELECT sa.*, st.kode_layanan, st.nama_layanan, st.kategori AS kategori_layanan, st.persyaratan, st.form_schema,
               u.nik AS pemohon_nik, u.nama AS pemohon_nama, u.no_hp AS pemohon_no_hp, u.alamat AS pemohon_alamat,
               proc.nama AS processed_by_nama
        FROM surat_applications sa
@@ -389,7 +398,7 @@ async function adminListSurat(req, res, next) {
     const total = countRows[0].total;
 
     const [rows] = await pool.query(
-      `SELECT sa.*, st.nama_layanan, st.kategori AS kategori_layanan,
+      `SELECT sa.*, st.kode_layanan, st.nama_layanan, st.kategori AS kategori_layanan,
               u.nama AS pemohon_nama, u.nik AS pemohon_nik, u.no_hp AS pemohon_no_hp,
               proc.nama AS processed_by_nama
        FROM surat_applications sa
@@ -423,7 +432,12 @@ async function adminUpdateSuratStatus(req, res, next) {
     const parsed = suratStatusSchema.parse(req.body);
 
     const [existingRows] = await pool.execute(
-      'SELECT id, user_id, nomor_pengajuan, status FROM surat_applications WHERE id = ? LIMIT 1',
+      `SELECT sa.*, st.kode_layanan, st.nama_layanan,
+              u.nama AS pemohon_nama, u.nik AS pemohon_nik, u.alamat AS pemohon_alamat
+       FROM surat_applications sa
+       JOIN service_types st ON st.id = sa.service_type_id
+       JOIN users u ON u.id = sa.user_id
+       WHERE sa.id = ? LIMIT 1`,
       [id]
     );
     if (existingRows.length === 0) {
@@ -437,11 +451,46 @@ async function adminUpdateSuratStatus(req, res, next) {
       });
     }
 
+    const existing = existingRows[0];
+    let generatedDocumentPath = existing.generated_document_path || null;
+    let generatedDraft = null;
+
+    if (parsed.status === 'Disetujui') {
+      const application = {
+        ...existing,
+        form_data: safeJsonParse(existing.form_data, {}),
+        pemohon_nama: existing.pemohon_nama,
+        pemohon_nik: existing.pemohon_nik,
+      };
+      const service = { kode_layanan: existing.kode_layanan, nama_layanan: existing.nama_layanan };
+      const prepared = prepareOfficialLetter({
+        application,
+        service,
+        user: { nama: existing.pemohon_nama, nik: existing.pemohon_nik, alamat: existing.pemohon_alamat },
+      });
+      if (prepared?.missing.length) {
+        return errorResponse(res, {
+          statusCode: 400,
+          message: `Data untuk mengisi template surat belum lengkap: ${prepared.missing.map((field) => field.replace(/_/g, ' ')).join(', ')}. Minta warga melengkapi data sebelum menyetujui pengajuan.`,
+        });
+      }
+      const draft = await generateOfficialLetterPdf({
+        application,
+        service,
+        user: { nama: existing.pemohon_nama, nik: existing.pemohon_nik, alamat: existing.pemohon_alamat },
+        outputFilename: `draft-surat-${id}-${Date.now()}.pdf`,
+      });
+      generatedDraft = draft;
+      generatedDocumentPath = draft?.path || null;
+    } else if (['Diajukan', 'Perlu Perbaikan', 'Ditolak'].includes(parsed.status)) {
+      generatedDocumentPath = null;
+    }
+
     await pool.execute(
       `UPDATE surat_applications
-       SET status = ?, catatan_admin = ?, processed_by = ?
+       SET status = ?, catatan_admin = ?, processed_by = ?, generated_document_path = ?
        WHERE id = ?`,
-      [parsed.status, parsed.catatan_admin || null, req.user.id, id]
+      [parsed.status, parsed.catatan_admin || null, req.user.id, generatedDocumentPath, id]
     );
 
     await recordAuditLog({
@@ -488,7 +537,9 @@ async function adminUpdateSuratStatus(req, res, next) {
     );
 
     return successResponse(res, {
-      message: `Status pengajuan berhasil diperbarui menjadi ${parsed.status}.`,
+      message: generatedDraft
+        ? `Status pengajuan berhasil diperbarui menjadi ${parsed.status}. Draf PDF surat resmi sudah dibuat untuk dicetak dan ditandatangani.`
+        : `Status pengajuan berhasil diperbarui menjadi ${parsed.status}.${parsed.status === 'Disetujui' ? ' Template resmi belum tersedia untuk jenis layanan ini; unggah dokumen hasil secara manual.' : ''}`,
       data: formatSuratRow(updated[0]),
     });
   } catch (err) {
@@ -563,6 +614,29 @@ async function adminUploadSuratDocument(req, res, next) {
   }
 }
 
+async function adminDownloadGeneratedSuratDraft(req, res, next) {
+  try {
+    const id = Number(req.params.id);
+    const [rows] = await pool.execute(
+      'SELECT nomor_pengajuan, generated_document_path FROM surat_applications WHERE id = ? LIMIT 1',
+      [id]
+    );
+    if (rows.length === 0 || !rows[0].generated_document_path) {
+      return errorResponse(res, { statusCode: 404, message: 'Draf PDF template belum tersedia untuk pengajuan ini.' });
+    }
+
+    const fullPath = resolvePrivateFile(rows[0].generated_document_path);
+    if (!fullPath || !fs.existsSync(fullPath)) {
+      return errorResponse(res, { statusCode: 404, message: 'Berkas draf PDF tidak ditemukan di server.' });
+    }
+
+    const safeNumber = String(rows[0].nomor_pengajuan || id).replace(/[^a-zA-Z0-9-]/g, '-');
+    return res.download(fullPath, `Draft-Surat-${safeNumber}.pdf`);
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function downloadSuratFile(req, res, next) {
   try {
     const id = Number(req.params.id);
@@ -609,6 +683,7 @@ module.exports = {
   adminListSurat,
   adminUpdateSuratStatus,
   adminUploadSuratDocument,
+  adminDownloadGeneratedSuratDraft,
   downloadSuratFile,
 };
 

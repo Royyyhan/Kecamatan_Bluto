@@ -117,6 +117,7 @@ CREATE TABLE `surat_applications` (
   `catatan_admin` TEXT NULL,
   `processed_by` BIGINT UNSIGNED NULL,
   `document_path` TEXT NULL,
+  `generated_document_path` VARCHAR(500) NULL,
   `submitted_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
