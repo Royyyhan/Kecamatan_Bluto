@@ -99,11 +99,11 @@ export default function AdminSuratPage() {
     if (!detail) return;
     setSaving(true);
     try {
-      await api.patch(`/admin/surat/${detail.id}/status`, {
+      const res = await api.patch(`/admin/surat/${detail.id}/status`, {
         status: newStatus,
         catatan_admin: catatanAdmin,
-      });
-      showToast('Status pengajuan surat berhasil diperbarui.');
+      }, { timeout: 120000 });
+      showToast(res.data?.message || 'Status pengajuan surat berhasil diperbarui.');
       await openDetail(detail.id);
       loadSurat(page, statusFilter, typeFilter, search);
     } catch (err) {
@@ -147,6 +147,7 @@ export default function AdminSuratPage() {
   };
 
   const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+  const canMarkComplete = detail?.document_files?.some((file) => !file.draft);
 
   return (
     <div className="space-y-6">
@@ -343,7 +344,9 @@ export default function AdminSuratPage() {
                 {detail.document_files?.length > 0 && (
                   <div>
                     <p className="text-xs font-bold uppercase text-desa-700 mb-2">
-                      Dokumen Hasil Saat Ini ({detail.document_files.length} file)
+                      {detail.document_files.some((file) => file.draft)
+                        ? `Draf Surat untuk Ditinjau / Ditandatangani (${detail.document_files.length} file)`
+                        : `Dokumen Resmi Hasil (${detail.document_files.length} file)`}
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {detail.document_files.map((f) => (
@@ -355,7 +358,7 @@ export default function AdminSuratPage() {
                           className="inline-flex items-center gap-2 rounded-xl bg-desa-50 text-desa-800 border border-desa-200 px-3.5 py-2 text-xs font-semibold"
                         >
                           <Download className="w-4 h-4 shrink-0" />
-                          <span className="max-w-[220px] truncate">{f.originalName}</span>
+                          <span className="max-w-[220px] truncate">{f.draft ? 'Draf · ' : ''}{f.originalName}</span>
                         </a>
                       ))}
                     </div>
@@ -367,6 +370,7 @@ export default function AdminSuratPage() {
             {/* Form Update Status */}
             <form onSubmit={handleUpdateStatus} className="rounded-2xl border border-slate-200 p-4 space-y-3">
               <h3 className="font-bold text-slate-900">Perbarui Status &amp; Catatan Aparat</h3>
+              <p className="text-xs text-slate-600">Saat status diubah menjadi Disetujui, sistem membuat draf PDF untuk admin tinjau dan tanda tangan. Draf belum dikirim ke warga.</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="adm-s-status" className="block text-xs font-semibold text-slate-700 mb-1">Status Pengajuan</label>
@@ -376,7 +380,7 @@ export default function AdminSuratPage() {
                     onChange={(e) => setNewStatus(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"
                   >
-                    {STATUS_OPTIONS.map((st) => (
+                    {STATUS_OPTIONS.filter((st) => st !== 'Selesai' || canMarkComplete).map((st) => (
                       <option key={st} value={st}>{st}</option>
                     ))}
                   </select>
@@ -421,6 +425,7 @@ export default function AdminSuratPage() {
                   </select>
                 )}
               </div>
+              <p className="text-xs text-slate-600">Unggah surat yang sudah ditandatangani Pak Kades. Setelah diunggah, sistem baru menandai selesai dan mengirim dokumen kepada warga.</p>
               <input
                 type="file"
                 multiple
@@ -459,6 +464,7 @@ export default function AdminSuratPage() {
                 <Upload className="w-3.5 h-3.5" /> Unggah {docFiles.length > 0 ? `${docFiles.length} File ` : ''}&amp; Tandai Selesai
               </button>
             </form>
+
           </div>
         )}
       </Modal>

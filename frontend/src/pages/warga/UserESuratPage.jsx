@@ -507,7 +507,7 @@ export default function UserESuratPage() {
                         <Edit3 className="w-3.5 h-3.5" /> Perbaiki Data
                       </button>
                     )}
-                    {(app.document_files?.length > 0 || app.document_path) && (
+                    {app.document_files?.length > 0 && (
                       <a
                         href={`${apiBase}/surat/${app.id}/files/document?index=0`}
                         target="_blank"
