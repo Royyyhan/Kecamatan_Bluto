@@ -23,7 +23,7 @@ export default function UserMarketPage() {
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [editingProd, setEditingProd] = useState(null);
   const [form, setForm] = useState({
-    category_id: '',
+    id_kategori: '',
     nama_produk: '',
     deskripsi: '',
     harga: '',
@@ -48,8 +48,8 @@ export default function UserMarketPage() {
       setCategories(cats);
       setProducts(pubRes.data?.data || []);
       setMyProducts(myRes.data?.data || []);
-      if (!form.category_id && cats[0]) {
-        setForm((p) => ({ ...p, category_id: String(cats[0].id) }));
+      if (!form.id_kategori && cats[0]) {
+        setForm((p) => ({ ...p, id_kategori: String(cats[0].id) }));
       }
     } finally {
       setLoading(false);
@@ -63,7 +63,7 @@ export default function UserMarketPage() {
   const openCreateModal = () => {
     setEditingProd(null);
     setForm({
-      category_id: categories[0] ? String(categories[0].id) : '',
+      id_kategori: categories[0] ? String(categories[0].id) : '',
       nama_produk: '',
       deskripsi: '',
       harga: '',
@@ -76,7 +76,7 @@ export default function UserMarketPage() {
   const openEditModal = (prod) => {
     setEditingProd(prod);
     setForm({
-      category_id: String(prod.category_id),
+      id_kategori: String(prod.id_kategori),
       nama_produk: prod.nama_produk,
       deskripsi: prod.deskripsi,
       harga: String(prod.harga),
@@ -91,7 +91,7 @@ export default function UserMarketPage() {
     setSubmitting(true);
     try {
       const fd = new FormData();
-      fd.append('category_id', form.category_id);
+      fd.append('id_kategori', form.id_kategori);
       fd.append('nama_produk', form.nama_produk);
       fd.append('deskripsi', form.deskripsi);
       fd.append('harga', form.harga);
@@ -363,8 +363,8 @@ export default function UserMarketPage() {
               </label>
               <select
                 id="prod-cat"
-                value={form.category_id}
-                onChange={(e) => setForm((p) => ({ ...p, category_id: e.target.value }))}
+                value={form.id_kategori}
+                onChange={(e) => setForm((p) => ({ ...p, id_kategori: e.target.value }))}
                 className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm bg-white"
               >
                 {categories.map((c) => (

@@ -53,7 +53,7 @@ export default function UserRiwayatPage() {
                 <div>
                   <p className="font-semibold text-sm text-slate-900">{s.nama_layanan}</p>
                   <p className="text-xs text-slate-500 font-mono">
-                    {s.nomor_pengajuan} &bull; {formatDate(s.submitted_at, true)}
+                    {s.nomor_pengajuan} &bull; {formatDate(s.diajukan_pada, true)}
                   </p>
                 </div>
                 <StatusBadge status={s.status} />
@@ -77,7 +77,7 @@ export default function UserRiwayatPage() {
                 <div key={e.id} className="py-3 flex items-center justify-between gap-3">
                   <div>
                     <p className="font-semibold text-sm text-slate-900">{e.judul}</p>
-                    <p className="text-xs text-slate-500">{e.lokasi} &bull; {formatDate(e.created_at)}</p>
+                    <p className="text-xs text-slate-500">{e.lokasi} &bull; {formatDate(e.dibuat_pada)}</p>
                   </div>
                   <StatusBadge status={e.status} />
                 </div>
@@ -98,7 +98,7 @@ export default function UserRiwayatPage() {
                 <div key={c.id} className="py-3 flex items-center justify-between gap-3">
                   <div>
                     <p className="font-semibold text-sm text-slate-900">{c.judul}</p>
-                    <p className="text-xs text-slate-500">{formatDate(c.created_at)}</p>
+                    <p className="text-xs text-slate-500">{formatDate(c.dibuat_pada)}</p>
                   </div>
                   <StatusBadge status={c.status} />
                 </div>

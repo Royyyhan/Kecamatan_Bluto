@@ -77,13 +77,13 @@ function formatServiceType(row) {
   return {
     ...row,
     persyaratan: safeJsonParse(row.persyaratan, []),
-    form_schema: safeJsonParse(row.form_schema, []),
+    skema_formulir: safeJsonParse(row.skema_formulir, []),
   };
 }
 
 function formatSuratRow(row, includeDrafts = false) {
-  const lampiranList = parseFileList(row.lampiran_path);
-  const storedDocuments = parseFileList(row.document_path);
+  const lampiranList = parseFileList(row.daftar_lampiran);
+  const storedDocuments = parseFileList(row.daftar_dokumen);
   const documentList = includeDrafts
     ? storedDocuments.map((file) => ({ ...file, draft: isDraftDocument(file) }))
     : row.status === 'Selesai'
@@ -91,9 +91,9 @@ function formatSuratRow(row, includeDrafts = false) {
       : [];
   return {
     ...row,
-    form_data: safeJsonParse(row.form_data, {}),
+    data_formulir: safeJsonParse(row.data_formulir, {}),
     persyaratan: row.persyaratan ? safeJsonParse(row.persyaratan, []) : undefined,
-    form_schema: row.form_schema ? safeJsonParse(row.form_schema, []) : undefined,
+    skema_formulir: row.skema_formulir ? safeJsonParse(row.skema_formulir, []) : undefined,
     lampiran_files: lampiranList.map((f, idx) => ({
       index: idx,
       originalName: f.originalName,
@@ -113,7 +113,7 @@ async function generateNomorPengajuan() {
   const ym = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
   const prefix = `SRT-${ym}-`;
   const [rows] = await pool.execute(
-    `SELECT COUNT(*) AS cnt FROM surat_applications WHERE nomor_pengajuan LIKE ?`,
+    `SELECT COUNT(*) AS cnt FROM pengajuan_surat WHERE nomor_pengajuan LIKE ?`,
     [`${prefix}%`]
   );
   const seq = String(rows[0].cnt + 1).padStart(4, '0');
@@ -124,7 +124,7 @@ async function generateNomorPengajuan() {
 async function listServiceTypes(req, res, next) {
   try {
     const kategori = (req.query.kategori || '').trim();
-    const conditions = ['is_active = 1'];
+    const conditions = ['aktif = 1'];
     const params = [];
 
     if (kategori) {
@@ -133,7 +133,7 @@ async function listServiceTypes(req, res, next) {
     }
 
     const [rows] = await pool.execute(
-      `SELECT * FROM service_types WHERE ${conditions.join(' AND ')} ORDER BY id ASC`,
+      `SELECT * FROM jenis_layanan WHERE ${conditions.join(' AND ')} ORDER BY id ASC`,
       params
     );
 
@@ -151,7 +151,7 @@ async function listUserSurat(req, res, next) {
     const { page, limit, offset } = parsePagination(req.query);
     const status = (req.query.status || '').trim();
 
-    const conditions = ['sa.user_id = ?'];
+    const conditions = ['sa.id_pengguna = ?'];
     const params = [req.user.id];
 
     if (status) {
@@ -162,7 +162,7 @@ async function listUserSurat(req, res, next) {
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
     const [countRows] = await pool.execute(
-      `SELECT COUNT(*) AS total FROM surat_applications sa ${whereClause}`,
+      `SELECT COUNT(*) AS total FROM pengajuan_surat sa ${whereClause}`,
       params
     );
     const total = countRows[0].total;
@@ -170,11 +170,11 @@ async function listUserSurat(req, res, next) {
     const [rows] = await pool.query(
       `SELECT sa.*, st.nama_layanan, st.kategori AS kategori_layanan, st.kode_layanan,
               proc.nama AS processed_by_nama
-       FROM surat_applications sa
-       JOIN service_types st ON st.id = sa.service_type_id
-       LEFT JOIN users proc ON proc.id = sa.processed_by
+       FROM pengajuan_surat sa
+       JOIN jenis_layanan st ON st.id = sa.id_jenis_layanan
+       LEFT JOIN pengguna proc ON proc.id = sa.diproses_oleh
        ${whereClause}
-       ORDER BY sa.submitted_at DESC
+       ORDER BY sa.diajukan_pada DESC
        LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
@@ -198,13 +198,13 @@ async function getSuratDetail(req, res, next) {
   try {
     const id = Number(req.params.id);
     const [rows] = await pool.execute(
-      `SELECT sa.*, st.nama_layanan, st.kategori AS kategori_layanan, st.persyaratan, st.form_schema,
+      `SELECT sa.*, st.nama_layanan, st.kategori AS kategori_layanan, st.persyaratan, st.skema_formulir,
               u.nik AS pemohon_nik, u.nama AS pemohon_nama, u.no_hp AS pemohon_no_hp, u.alamat AS pemohon_alamat,
               proc.nama AS processed_by_nama
-       FROM surat_applications sa
-       JOIN service_types st ON st.id = sa.service_type_id
-       JOIN users u ON u.id = sa.user_id
-       LEFT JOIN users proc ON proc.id = sa.processed_by
+       FROM pengajuan_surat sa
+       JOIN jenis_layanan st ON st.id = sa.id_jenis_layanan
+       JOIN pengguna u ON u.id = sa.id_pengguna
+       LEFT JOIN pengguna proc ON proc.id = sa.diproses_oleh
        WHERE sa.id = ? LIMIT 1`,
       [id]
     );
@@ -214,7 +214,7 @@ async function getSuratDetail(req, res, next) {
     }
 
     const surat = rows[0];
-    if (req.user.role !== 'admin' && surat.user_id !== req.user.id) {
+    if (req.user.role !== 'admin' && surat.id_pengguna !== req.user.id) {
       return errorResponse(res, { statusCode: 403, message: 'Anda tidak berhak mengakses pengajuan surat ini.' });
     }
 
@@ -230,24 +230,24 @@ async function getSuratDetail(req, res, next) {
 async function createSurat(req, res, next) {
   try {
     const parsed = suratCreateSchema.parse(req.body);
-    const formData = typeof parsed.form_data === 'string'
-      ? safeJsonParse(parsed.form_data, null)
-      : parsed.form_data;
+    const formData = typeof parsed.data_formulir === 'string'
+      ? safeJsonParse(parsed.data_formulir, null)
+      : parsed.data_formulir;
 
     if (!formData || typeof formData !== 'object' || Array.isArray(formData)) {
       return errorResponse(res, { statusCode: 400, message: 'Format data formulir surat tidak valid.' });
     }
 
     const [serviceRows] = await pool.execute(
-      'SELECT * FROM service_types WHERE id = ? AND is_active = 1 LIMIT 1',
-      [parsed.service_type_id]
+      'SELECT * FROM jenis_layanan WHERE id = ? AND aktif = 1 LIMIT 1',
+      [parsed.id_jenis_layanan]
     );
     if (serviceRows.length === 0) {
       return errorResponse(res, { statusCode: 404, message: 'Jenis layanan surat tidak ditemukan atau tidak aktif.' });
     }
 
     const serviceType = formatServiceType(serviceRows[0]);
-    for (const field of serviceType.form_schema) {
+    for (const field of serviceType.skema_formulir) {
       if (field.required) {
         const val = formData[field.name];
         if (val === undefined || val === null || String(val).trim() === '') {
@@ -267,7 +267,7 @@ async function createSurat(req, res, next) {
         : [];
 
     const [result] = await pool.execute(
-      `INSERT INTO surat_applications (nomor_pengajuan, user_id, service_type_id, form_data, lampiran_path, status, urgensi)
+      `INSERT INTO pengajuan_surat (nomor_pengajuan, id_pengguna, id_jenis_layanan, data_formulir, daftar_lampiran, status, urgensi)
        VALUES (?, ?, ?, ?, NULL, 'Diajukan', ?)`,
       [nomorPengajuan, req.user.id, serviceType.id, JSON.stringify(formData), parsed.urgensi]
     );
@@ -275,15 +275,15 @@ async function createSurat(req, res, next) {
     if (uploadedFiles.length > 0) {
       const storedAttachments = await storeUploadedSuratDocuments(result.insertId, uploadedFiles, req.user.id, { forceFinal: true });
       await pool.execute(
-        'UPDATE surat_applications SET lampiran_path = ? WHERE id = ?',
+        'UPDATE pengajuan_surat SET daftar_lampiran = ? WHERE id = ?',
         [JSON.stringify(storedAttachments), result.insertId]
       );
     }
 
     const [createdRows] = await pool.execute(
       `SELECT sa.*, st.nama_layanan, st.kategori AS kategori_layanan
-       FROM surat_applications sa
-       JOIN service_types st ON st.id = sa.service_type_id
+       FROM pengajuan_surat sa
+       JOIN jenis_layanan st ON st.id = sa.id_jenis_layanan
        WHERE sa.id = ? LIMIT 1`,
       [result.insertId]
     );
@@ -311,7 +311,7 @@ async function updateSuratByUser(req, res, next) {
   try {
     const id = Number(req.params.id);
     const [existingRows] = await pool.execute(
-      'SELECT * FROM surat_applications WHERE id = ? LIMIT 1',
+      'SELECT * FROM pengajuan_surat WHERE id = ? LIMIT 1',
       [id]
     );
     if (existingRows.length === 0) {
@@ -319,7 +319,7 @@ async function updateSuratByUser(req, res, next) {
     }
 
     const existing = existingRows[0];
-    if (existing.user_id !== req.user.id) {
+    if (existing.id_pengguna !== req.user.id) {
       return errorResponse(res, { statusCode: 403, message: 'Anda tidak berhak mengubah pengajuan surat ini.' });
     }
 
@@ -332,7 +332,7 @@ async function updateSuratByUser(req, res, next) {
 
     const urgensi = suratUrgencySchema.parse(req.body.urgensi || existing.urgensi || 'Tidak mendesak');
 
-    const rawFormData = req.body.form_data;
+    const rawFormData = req.body.data_formulir;
     const formData = typeof rawFormData === 'string'
       ? safeJsonParse(rawFormData, null)
       : rawFormData;
@@ -341,7 +341,7 @@ async function updateSuratByUser(req, res, next) {
       return errorResponse(res, { statusCode: 400, message: 'Data formulir perbaikan wajib diisi.' });
     }
 
-    const existingLampiranList = parseFileList(existing.lampiran_path);
+    const existingLampiranList = parseFileList(existing.daftar_lampiran);
     const retainedIndexesRaw = req.body.retained_lampiran_indexes;
     let retainedList = existingLampiranList;
     if (retainedIndexesRaw !== undefined) {
@@ -364,8 +364,8 @@ async function updateSuratByUser(req, res, next) {
     const nextStatus = existing.status === 'Perlu Perbaikan' ? 'Diajukan' : existing.status;
 
     await pool.execute(
-      `UPDATE surat_applications
-       SET form_data = ?, lampiran_path = ?, status = ?, urgensi = ?
+      `UPDATE pengajuan_surat
+       SET data_formulir = ?, daftar_lampiran = ?, status = ?, urgensi = ?
        WHERE id = ?`,
       [JSON.stringify(formData), newLampiran, nextStatus, urgensi, id]
     );
@@ -381,8 +381,8 @@ async function updateSuratByUser(req, res, next) {
 
     const [updated] = await pool.execute(
       `SELECT sa.*, st.nama_layanan, st.kategori AS kategori_layanan
-       FROM surat_applications sa
-       JOIN service_types st ON st.id = sa.service_type_id
+       FROM pengajuan_surat sa
+       JOIN jenis_layanan st ON st.id = sa.id_jenis_layanan
        WHERE sa.id = ? LIMIT 1`,
       [id]
     );
@@ -400,7 +400,7 @@ async function adminListSurat(req, res, next) {
   try {
     const { page, limit, offset } = parsePagination(req.query);
     const status = (req.query.status || '').trim();
-    const serviceTypeId = req.query.service_type_id ? Number(req.query.service_type_id) : null;
+    const serviceTypeId = req.query.id_jenis_layanan ? Number(req.query.id_jenis_layanan) : null;
     const search = (req.query.search || '').trim();
 
     const conditions = [];
@@ -411,7 +411,7 @@ async function adminListSurat(req, res, next) {
       params.push(status);
     }
     if (serviceTypeId) {
-      conditions.push('sa.service_type_id = ?');
+      conditions.push('sa.id_jenis_layanan = ?');
       params.push(serviceTypeId);
     }
     if (search) {
@@ -424,8 +424,8 @@ async function adminListSurat(req, res, next) {
 
     const [countRows] = await pool.execute(
       `SELECT COUNT(*) AS total
-       FROM surat_applications sa
-       JOIN users u ON u.id = sa.user_id
+       FROM pengajuan_surat sa
+       JOIN pengguna u ON u.id = sa.id_pengguna
        ${whereClause}`,
       params
     );
@@ -435,12 +435,12 @@ async function adminListSurat(req, res, next) {
       `SELECT sa.*, st.nama_layanan, st.kategori AS kategori_layanan,
               u.nama AS pemohon_nama, u.nik AS pemohon_nik, u.no_hp AS pemohon_no_hp,
               proc.nama AS processed_by_nama
-       FROM surat_applications sa
-       JOIN service_types st ON st.id = sa.service_type_id
-       JOIN users u ON u.id = sa.user_id
-       LEFT JOIN users proc ON proc.id = sa.processed_by
+       FROM pengajuan_surat sa
+       JOIN jenis_layanan st ON st.id = sa.id_jenis_layanan
+       JOIN pengguna u ON u.id = sa.id_pengguna
+       LEFT JOIN pengguna proc ON proc.id = sa.diproses_oleh
        ${whereClause}
-       ORDER BY sa.submitted_at DESC
+       ORDER BY sa.diajukan_pada DESC
        LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
@@ -460,7 +460,7 @@ async function adminListSurat(req, res, next) {
   }
 }
 
-async function createOfficialSuratPdf(surat, createdBy = surat.processed_by || null) {
+async function createOfficialSuratPdf(surat, createdBy = surat.diproses_oleh || null) {
   const templateName = SURAT_TEMPLATE_FILES[surat.kode_layanan];
   if (!templateName) throw new Error(`Template surat untuk layanan "${surat.nama_layanan}" belum tersedia.`);
 
@@ -479,8 +479,8 @@ async function createOfficialSuratPdf(surat, createdBy = surat.processed_by || n
       nama: surat.nama,
       nik: surat.nik,
       alamat: surat.alamat,
-      form_data: safeJsonParse(surat.form_data, {}),
-      form_schema: safeJsonParse(surat.form_schema, []),
+      data_formulir: safeJsonParse(surat.data_formulir, {}),
+      skema_formulir: safeJsonParse(surat.skema_formulir, []),
     }), 'utf8');
 
     const scriptPath = path.resolve(__dirname, '../../scripts/generateSuratPdf.ps1');
@@ -502,8 +502,8 @@ async function createOfficialSuratPdf(surat, createdBy = surat.processed_by || n
     const content = await fs.promises.readFile(outputPath);
     const originalName = `Surat-${surat.id}-${surat.nomor_pengajuan}.pdf`;
     const [insert] = await pool.execute(
-      `INSERT INTO surat_application_documents
-        (application_id, original_name, mime_type, file_size, file_data, is_draft, created_by)
+      `INSERT INTO dokumen_pengajuan_surat
+        (id_pengajuan, nama_asli, tipe_mime, ukuran_file, data_file, adalah_draf, dibuat_oleh)
        VALUES (?, ?, 'application/pdf', ?, ?, 1, ?)`,
       [surat.id, originalName, content.length, content, createdBy]
     );
@@ -532,8 +532,8 @@ async function storeUploadedSuratDocuments(applicationId, files, userId, { force
     const mimeType = file.mimetype || 'application/octet-stream';
     const draft = forceFinal ? false : isDraftDocument({ originalName });
     const [insert] = await pool.execute(
-      `INSERT INTO surat_application_documents
-        (application_id, original_name, mime_type, file_size, file_data, is_draft, created_by)
+      `INSERT INTO dokumen_pengajuan_surat
+        (id_pengajuan, nama_asli, tipe_mime, ukuran_file, data_file, adalah_draf, dibuat_oleh)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [applicationId, originalName, mimeType, content.length, content, draft ? 1 : 0, userId]
     );
@@ -552,12 +552,12 @@ async function storeUploadedSuratDocuments(applicationId, files, userId, { force
 
 async function generateMissingApprovedSuratPdfs() {
   const [rows] = await pool.query(
-    `SELECT sa.id, sa.user_id, sa.nomor_pengajuan, sa.document_path, sa.form_data, sa.processed_by,
-            st.kode_layanan, st.nama_layanan, st.form_schema, u.nama, u.nik, u.alamat
-     FROM surat_applications sa
-     JOIN service_types st ON st.id = sa.service_type_id
-     JOIN users u ON u.id = sa.user_id
-     WHERE sa.status = 'Disetujui' AND COALESCE(JSON_LENGTH(sa.document_path), 0) = 0
+    `SELECT sa.id, sa.id_pengguna, sa.nomor_pengajuan, sa.daftar_dokumen, sa.data_formulir, sa.diproses_oleh,
+            st.kode_layanan, st.nama_layanan, st.skema_formulir, u.nama, u.nik, u.alamat
+     FROM pengajuan_surat sa
+     JOIN jenis_layanan st ON st.id = sa.id_jenis_layanan
+     JOIN pengguna u ON u.id = sa.id_pengguna
+     WHERE sa.status = 'Disetujui' AND COALESCE(JSON_LENGTH(sa.daftar_dokumen), 0) = 0
      ORDER BY sa.id ASC`
   );
 
@@ -565,7 +565,7 @@ async function generateMissingApprovedSuratPdfs() {
     try {
       const generatedFile = await createOfficialSuratPdf(surat);
       await pool.execute(
-        `UPDATE surat_applications SET document_path = ? WHERE id = ?`,
+        `UPDATE pengajuan_surat SET daftar_dokumen = ? WHERE id = ?`,
         [JSON.stringify([{ ...generatedFile, draft: true }]), surat.id]
       );
       console.log(`[E-Surat] Draf PDF untuk pengajuan ${surat.nomor_pengajuan} siap ditinjau admin.`);
@@ -577,17 +577,17 @@ async function generateMissingApprovedSuratPdfs() {
 
 async function moveDraftOnlyCompletedSuratBackToReview() {
   const [rows] = await pool.query(
-    `SELECT id, document_path FROM surat_applications WHERE status = 'Selesai' AND document_path IS NOT NULL`
+    `SELECT id, daftar_dokumen FROM pengajuan_surat WHERE status = 'Selesai' AND daftar_dokumen IS NOT NULL`
   );
   for (const row of rows) {
-    const documents = parseFileList(row.document_path);
+    const documents = parseFileList(row.daftar_dokumen);
     if (!documents.length || !documents.every(isDraftDocument)) continue;
     await pool.execute(
-      `UPDATE surat_applications SET status = 'Disetujui', document_path = ? WHERE id = ?`,
+      `UPDATE pengajuan_surat SET status = 'Disetujui', daftar_dokumen = ? WHERE id = ?`,
       [JSON.stringify(documents.map((file) => ({ ...file, draft: true }))), row.id]
     );
     await pool.execute(
-      `DELETE FROM notifications WHERE entity_type = 'surat_application' AND entity_id = ? AND type = 'surat_completed'`,
+      `DELETE FROM notifikasi WHERE tipe_entitas = 'surat_application' AND id_entitas = ? AND tipe = 'surat_completed'`,
       [row.id]
     );
     console.log(`[E-Surat] Pengajuan ${row.id} dikembalikan ke tinjauan admin karena berkasnya masih draf.`);
@@ -600,11 +600,11 @@ async function adminUpdateSuratStatus(req, res, next) {
     const parsed = suratStatusSchema.parse(req.body);
 
     const [existingRows] = await pool.execute(
-      `SELECT sa.id, sa.user_id, sa.nomor_pengajuan, sa.status, sa.document_path, sa.form_data,
-              st.kode_layanan, st.nama_layanan, st.form_schema, u.nama, u.nik, u.alamat
-       FROM surat_applications sa
-       JOIN service_types st ON st.id = sa.service_type_id
-       JOIN users u ON u.id = sa.user_id
+      `SELECT sa.id, sa.id_pengguna, sa.nomor_pengajuan, sa.status, sa.daftar_dokumen, sa.data_formulir,
+              st.kode_layanan, st.nama_layanan, st.skema_formulir, u.nama, u.nik, u.alamat
+       FROM pengajuan_surat sa
+       JOIN jenis_layanan st ON st.id = sa.id_jenis_layanan
+       JOIN pengguna u ON u.id = sa.id_pengguna
        WHERE sa.id = ? LIMIT 1`,
       [id]
     );
@@ -619,7 +619,7 @@ async function adminUpdateSuratStatus(req, res, next) {
       });
     }
 
-    const storedDocuments = parseFileList(existingRows[0].document_path);
+    const storedDocuments = parseFileList(existingRows[0].daftar_dokumen);
     const finalDocuments = storedDocuments.filter((file) => !isDraftDocument(file));
     if (parsed.status === 'Selesai' && finalDocuments.length === 0) {
       return errorResponse(res, {
@@ -634,12 +634,12 @@ async function adminUpdateSuratStatus(req, res, next) {
     }
     const nextStatus = parsed.status;
     const nextDocuments = generatedFile
-      ? [...parseFileList(existingRows[0].document_path), generatedFile]
-      : parseFileList(existingRows[0].document_path);
+      ? [...parseFileList(existingRows[0].daftar_dokumen), generatedFile]
+      : parseFileList(existingRows[0].daftar_dokumen);
 
     await pool.execute(
-      `UPDATE surat_applications
-       SET status = ?, catatan_admin = ?, processed_by = ?, document_path = ?
+      `UPDATE pengajuan_surat
+       SET status = ?, catatan_admin = ?, diproses_oleh = ?, daftar_dokumen = ?
        WHERE id = ?`,
       [nextStatus, parsed.catatan_admin || null, req.user.id, JSON.stringify(nextDocuments), id]
     );
@@ -647,7 +647,7 @@ async function adminUpdateSuratStatus(req, res, next) {
     await recordAuditLog({
       userId: req.user.id,
       aktivitas: 'UPDATE_SURAT_STATUS',
-      tabelTerkait: 'surat_applications',
+      tabelTerkait: 'pengajuan_surat',
       recordId: id,
       deskripsi: generatedFile
         ? `Admin menyetujui pengajuan ${existingRows[0].nomor_pengajuan}; draf PDF dibuat untuk diperiksa dan ditandatangani sebelum dikirim kepada warga.`
@@ -656,7 +656,7 @@ async function adminUpdateSuratStatus(req, res, next) {
 
     if (nextStatus === 'Selesai' && existingRows[0].status !== 'Selesai') {
       await notifyUser({
-        userId: existingRows[0].user_id,
+        userId: existingRows[0].id_pengguna,
         type: 'surat_completed',
         title: 'E-Surat selesai diproses',
         message: `Pengajuan ${existingRows[0].nomor_pengajuan} telah selesai. Buka untuk melihat hasil layanan.`,
@@ -668,7 +668,7 @@ async function adminUpdateSuratStatus(req, res, next) {
 
     if (nextStatus === 'Perlu Perbaikan') {
       await notifyUser({
-        userId: existingRows[0].user_id,
+        userId: existingRows[0].id_pengguna,
         type: 'surat_revision',
         title: 'Pengajuan E-Surat perlu diperbaiki',
         message: parsed.catatan_admin,
@@ -681,10 +681,10 @@ async function adminUpdateSuratStatus(req, res, next) {
     const [updated] = await pool.execute(
       `SELECT sa.*, st.nama_layanan, st.kategori AS kategori_layanan,
               u.nama AS pemohon_nama, u.nik AS pemohon_nik, proc.nama AS processed_by_nama
-       FROM surat_applications sa
-       JOIN service_types st ON st.id = sa.service_type_id
-       JOIN users u ON u.id = sa.user_id
-       LEFT JOIN users proc ON proc.id = sa.processed_by
+       FROM pengajuan_surat sa
+       JOIN jenis_layanan st ON st.id = sa.id_jenis_layanan
+       JOIN pengguna u ON u.id = sa.id_pengguna
+       LEFT JOIN pengguna proc ON proc.id = sa.diproses_oleh
        WHERE sa.id = ? LIMIT 1`,
       [id]
     );
@@ -715,7 +715,7 @@ async function adminUploadSuratDocument(req, res, next) {
     }
 
     const [existingRows] = await pool.execute(
-      'SELECT id, user_id, nomor_pengajuan, status, document_path FROM surat_applications WHERE id = ? LIMIT 1',
+      'SELECT id, id_pengguna, nomor_pengajuan, status, daftar_dokumen FROM pengajuan_surat WHERE id = ? LIMIT 1',
       [id]
     );
     if (existingRows.length === 0) {
@@ -724,7 +724,7 @@ async function adminUploadSuratDocument(req, res, next) {
 
     const existingDocs = req.body.mode === 'replace'
       ? []
-      : parseFileList(existingRows[0].document_path).filter((file) => !isDraftDocument(file));
+      : parseFileList(existingRows[0].daftar_dokumen).filter((file) => !isDraftDocument(file));
     if (existingDocs.length === 0 && uploadedFiles.every((file) => isDraftDocument({ originalName: file.originalname }))) {
       return errorResponse(res, { statusCode: 400, message: 'Unggah dokumen final bertanda tangan, bukan draf surat.' });
     }
@@ -734,8 +734,8 @@ async function adminUploadSuratDocument(req, res, next) {
     const nextStatus = req.body.mark_completed === 'false' ? existingRows[0].status : 'Selesai';
 
     await pool.execute(
-      `UPDATE surat_applications
-       SET document_path = ?, status = ?, processed_by = ?
+      `UPDATE pengajuan_surat
+       SET daftar_dokumen = ?, status = ?, diproses_oleh = ?
        WHERE id = ?`,
       [docPath, nextStatus, req.user.id, id]
     );
@@ -743,14 +743,14 @@ async function adminUploadSuratDocument(req, res, next) {
     await recordAuditLog({
       userId: req.user.id,
       aktivitas: 'UPLOAD_SURAT_DOCUMENT',
-      tabelTerkait: 'surat_applications',
+      tabelTerkait: 'pengajuan_surat',
       recordId: id,
       deskripsi: `Admin mengunggah ${uploadedFiles.length} dokumen hasil layanan untuk pengajuan ${existingRows[0].nomor_pengajuan}.`,
     });
 
     if (nextStatus === 'Selesai' && existingRows[0].status !== 'Selesai') {
       await notifyUser({
-        userId: existingRows[0].user_id,
+        userId: existingRows[0].id_pengguna,
         type: 'surat_completed',
         title: 'E-Surat selesai diproses',
         message: `Hasil pengajuan ${existingRows[0].nomor_pengajuan} sudah tersedia untuk diunduh.`,
@@ -764,7 +764,7 @@ async function adminUploadSuratDocument(req, res, next) {
       message: `${uploadedFiles.length} dokumen hasil layanan berhasil diunggah.`,
       data: {
         id,
-        document_path: docPath,
+        daftar_dokumen: docPath,
         document_files: combinedDocs.map((f, idx) => ({ index: idx, originalName: f.originalName, size: f.size })),
         status: nextStatus,
       },
@@ -783,7 +783,7 @@ async function downloadSuratFile(req, res, next) {
     const fileIndex = Math.max(0, parseInt(req.query.index, 10) || 0);
 
     const [rows] = await pool.execute(
-      'SELECT id, user_id, status, lampiran_path, document_path, nomor_pengajuan FROM surat_applications WHERE id = ? LIMIT 1',
+      'SELECT id, id_pengguna, status, daftar_lampiran, daftar_dokumen, nomor_pengajuan FROM pengajuan_surat WHERE id = ? LIMIT 1',
       [id]
     );
     if (rows.length === 0) {
@@ -791,14 +791,14 @@ async function downloadSuratFile(req, res, next) {
     }
 
     const surat = rows[0];
-    if (req.user.role !== 'admin' && surat.user_id !== req.user.id) {
+    if (req.user.role !== 'admin' && surat.id_pengguna !== req.user.id) {
       return errorResponse(res, { statusCode: 403, message: 'Anda tidak berhak mengunduh dokumen ini.' });
     }
     if (kind === 'document' && req.user.role !== 'admin' && surat.status !== 'Selesai') {
       return errorResponse(res, { statusCode: 404, message: 'Surat resmi belum tersedia untuk diunduh.' });
     }
 
-    const rawValue = kind === 'lampiran' ? surat.lampiran_path : surat.document_path;
+    const rawValue = kind === 'lampiran' ? surat.daftar_lampiran : surat.daftar_dokumen;
     const storedFiles = parseFileList(rawValue);
     const fileList = kind === 'document' && req.user.role !== 'admin'
       ? storedFiles.filter((file) => !isDraftDocument(file))
@@ -810,8 +810,8 @@ async function downloadSuratFile(req, res, next) {
 
     if (entry.storage === 'database' && entry.blob_id) {
       const [documentRows] = await pool.execute(
-        `SELECT original_name, mime_type, file_data
-         FROM surat_application_documents WHERE id = ? AND application_id = ? LIMIT 1`,
+        `SELECT nama_asli, tipe_mime, data_file
+         FROM dokumen_pengajuan_surat WHERE id = ? AND id_pengajuan = ? LIMIT 1`,
         [entry.blob_id, id]
       );
       if (!documentRows.length) {
@@ -819,9 +819,9 @@ async function downloadSuratFile(req, res, next) {
       }
       const document = documentRows[0];
       return res
-        .type(document.mime_type || 'application/octet-stream')
-        .attachment(entry.originalName || document.original_name)
-        .send(document.file_data);
+        .type(document.tipe_mime || 'application/octet-stream')
+        .attachment(entry.originalName || document.nama_asli)
+        .send(document.data_file);
     }
 
     const fullPath = resolvePrivateFile(entry.path);

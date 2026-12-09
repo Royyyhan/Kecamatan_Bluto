@@ -81,7 +81,7 @@ export default function EdukasiPage() {
                   alt={item.judul}
                   className="w-full h-48 object-cover"
                 />
-                {item.video_url && (
+                {item.tautan_video && (
                   <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-slate-900/80 text-white px-3 py-1 text-xs font-semibold">
                     <PlayCircle className="w-4 h-4 text-desa-300" /> Video Edukasi
                   </span>
@@ -90,7 +90,7 @@ export default function EdukasiPage() {
               <div className="p-5 flex-1 flex flex-col">
                 <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
                   <span className="font-semibold text-desa-700">{item.sub_kategori || 'Edukasi'}</span>
-                  <span>{formatDate(item.published_at || item.created_at)}</span>
+                  <span>{formatDate(item.diterbitkan_pada || item.dibuat_pada)}</span>
                 </div>
                 <h2 className="font-bold text-slate-900 group-hover:text-desa-700 text-lg line-clamp-2">{item.judul}</h2>
                 <p className="text-sm text-slate-600 mt-2 line-clamp-3 flex-1">{item.ringkasan}</p>

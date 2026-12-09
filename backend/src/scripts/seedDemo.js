@@ -132,14 +132,14 @@ async function seedDemoData() {
   const demoPassword = process.env.DEMO_USER_PASSWORD;
 
   let demoUserId = null;
-  const [existingUser] = await pool.execute('SELECT id FROM users WHERE nik = ? LIMIT 1', [demoNik]);
+  const [existingUser] = await pool.execute('SELECT id FROM pengguna WHERE nik = ? LIMIT 1', [demoNik]);
 
   if (existingUser.length > 0) {
     demoUserId = existingUser[0].id;
   } else if (demoPassword) {
     const hash = await bcrypt.hash(demoPassword, 10);
     const [res] = await pool.execute(
-      `INSERT INTO users (nik, nama, no_hp, password_hash, role, alamat, status)
+      `INSERT INTO pengguna (nik, nama, no_hp, kata_sandi_hash, peran, alamat, status)
        VALUES (?, 'Budi Santoso (Warga Contoh)', '081234567890', ?, 'user', 'Dusun Krajan RT 02 RW 01, DesaDigital', 'active')`,
       [demoNik, hash]
     );
@@ -149,21 +149,21 @@ async function seedDemoData() {
 
   // Pastikan ada user pemilik produk jika belum ada user sama sekali
   if (!demoUserId) {
-    const [anyUser] = await pool.execute('SELECT id FROM users ORDER BY id ASC LIMIT 1');
+    const [anyUser] = await pool.execute('SELECT id FROM pengguna ORDER BY id ASC LIMIT 1');
     if (anyUser.length > 0) {
       demoUserId = anyUser[0].id;
     }
   }
 
   if (demoUserId) {
-    const [[{ prodCount }]] = await pool.execute('SELECT COUNT(*) AS prodCount FROM products');
+    const [[{ prodCount }]] = await pool.execute('SELECT COUNT(*) AS prodCount FROM produk');
     if (prodCount === 0) {
-      const [cats] = await pool.execute('SELECT id, slug FROM product_categories');
+      const [cats] = await pool.execute('SELECT id, slug FROM kategori_produk');
       const catMap = Object.fromEntries(cats.map((c) => [c.slug, c.id]));
 
       const demoProducts = [
         {
-          category_id: catMap.dapur,
+          id_kategori: catMap.dapur,
           nama_produk: 'Ikan Crispy Gurih UMKM (Simulasi)',
           deskripsi: 'Camilan ikan crispy renyah hasil olahan kelompok UMKM kuliner desa tanpa bahan pengawet. Cocok untuk oleh-oleh keluarga.',
           harga: 20000,
@@ -171,7 +171,7 @@ async function seedDemoData() {
           foto: '/uploads/public/produk-dapur.svg',
         },
         {
-          category_id: catMap.dapur,
+          id_kategori: catMap.dapur,
           nama_produk: 'Teri Crispy Balado Kemasan 150gr (Simulasi)',
           deskripsi: 'Teri pilihan dengan bumbu rempah tradisional desa, dikemas higienis siap saji.',
           harga: 25000,
@@ -179,7 +179,7 @@ async function seedDemoData() {
           foto: '/uploads/public/produk-dapur.svg',
         },
         {
-          category_id: catMap.buku,
+          id_kategori: catMap.buku,
           nama_produk: 'Buku Panduan Budidaya Pertanian Organik (Simulasi)',
           deskripsi: 'Buku saku panduan pembuatan kompos dan pupuk organik cair karya komunitas literasi desa.',
           harga: 35000,
@@ -187,7 +187,7 @@ async function seedDemoData() {
           foto: '/uploads/public/produk-buku.svg',
         },
         {
-          category_id: catMap.elektronik,
+          id_kategori: catMap.elektronik,
           nama_produk: 'Lampu Emergency Tenaga Surya 20W (Simulasi)',
           deskripsi: 'Lampu penerangan hemat energi dengan panel surya mini yang dirakit oleh bengkel elektronika pemuda desa.',
           harga: 125000,
@@ -195,7 +195,7 @@ async function seedDemoData() {
           foto: '/uploads/public/produk-elektronik.svg',
         },
         {
-          category_id: catMap.fashion,
+          id_kategori: catMap.fashion,
           nama_produk: 'Syal Batik Tulis Motif Desa (Simulasi)',
           deskripsi: 'Karya kerajinan batik tulis dengan pewarna alami hasil produksi pengrajin UMKM desa.',
           harga: 95000,
@@ -205,11 +205,11 @@ async function seedDemoData() {
       ];
 
       for (const p of demoProducts) {
-        if (!p.category_id) continue;
+        if (!p.id_kategori) continue;
         await pool.execute(
-          `INSERT INTO products (category_id, created_by, nama_produk, deskripsi, harga, kontak_penjual, foto, status)
+          `INSERT INTO produk (id_kategori, dibuat_oleh, nama_produk, deskripsi, harga, kontak_penjual, foto, status)
            VALUES (?, ?, ?, ?, ?, ?, ?, 'published')`,
-          [p.category_id, demoUserId, p.nama_produk, p.deskripsi, p.harga, p.kontak_penjual, p.foto]
+          [p.id_kategori, demoUserId, p.nama_produk, p.deskripsi, p.harga, p.kontak_penjual, p.foto]
         );
       }
       console.log('[SeedDemo] 5 produk UMKM simulasi berhasil ditambahkan.');

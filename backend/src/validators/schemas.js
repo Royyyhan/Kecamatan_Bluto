@@ -60,8 +60,8 @@ const adminUserStatusSchema = z.object({
 const suratUrgencySchema = z.enum(['Secepatnya', 'Besok', 'Dalam 3 hari', 'Tidak mendesak']);
 
 const suratCreateSchema = z.object({
-  service_type_id: z.coerce.number().int().positive('Jenis layanan surat wajib dipilih.'),
-  form_data: z.union([z.record(z.any()), z.string()]),
+  id_jenis_layanan: z.coerce.number().int().positive('Jenis layanan surat wajib dipilih.'),
+  data_formulir: z.union([z.record(z.any()), z.string()]),
   urgensi: suratUrgencySchema.default('Tidak mendesak'),
 });
 
@@ -101,7 +101,7 @@ const complaintStatusSchema = z.object({
 });
 
 const productCreateSchema = z.object({
-  category_id: z.coerce.number().int().positive('Kategori produk wajib dipilih.'),
+  id_kategori: z.coerce.number().int().positive('Kategori produk wajib dipilih.'),
   nama_produk: z.string().trim().min(3, 'Nama produk minimal 3 karakter.').max(150),
   deskripsi: z.string().trim().min(10, 'Deskripsi produk minimal 10 karakter.').max(2000),
   harga: z.coerce.number().min(0, 'Harga tidak boleh negatif.'),
@@ -119,9 +119,9 @@ const postSchema = z.object({
   judul: z.string().trim().min(5, 'Judul minimal 5 karakter.').max(200),
   ringkasan: z.string().trim().min(10, 'Ringkasan minimal 10 karakter.').max(1000),
   konten: z.string().trim().min(20, 'Konten minimal 20 karakter.'),
-  video_url: z.string().trim().max(255).optional().nullable(),
+  tautan_video: z.string().trim().max(255).optional().nullable(),
   status: z.enum(['draft', 'published']).default('published'),
-  published_at: z.string().optional().nullable(),
+  diterbitkan_pada: z.string().optional().nullable(),
 });
 
 const demografiSchema = z.object({
@@ -131,7 +131,7 @@ const demografiSchema = z.object({
   satuan: z.string().trim().min(1).max(40).default('Jiwa'),
   tahun: z.coerce.number().int().min(2000).max(2100),
   keterangan: z.string().trim().max(255).optional().nullable(),
-  is_demo: z.coerce.number().int().min(0).max(1).optional(),
+  adalah_demo: z.coerce.number().int().min(0).max(1).optional(),
 });
 
 const keuanganSchema = z.object({
@@ -142,7 +142,7 @@ const keuanganSchema = z.object({
   jumlah_anggaran: z.coerce.number().min(0),
   jumlah_realisasi: z.coerce.number().min(0),
   status_publikasi: z.enum(['draft', 'published']).default('published'),
-  is_demo: z.coerce.number().int().min(0).max(1).optional(),
+  adalah_demo: z.coerce.number().int().min(0).max(1).optional(),
 });
 
 const profilDesaSchema = z.object({

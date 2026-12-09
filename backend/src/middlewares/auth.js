@@ -32,8 +32,8 @@ async function authenticate(req, res, next) {
     }
 
     const [rows] = await pool.execute(
-      `SELECT id, nik, nama, no_hp, role, alamat, status, foto_profil, created_at, updated_at
-       FROM users WHERE id = ? LIMIT 1`,
+      `SELECT id, nik, nama, no_hp, peran AS role, alamat, status, foto_profil, dibuat_pada, diperbarui_pada
+       FROM pengguna WHERE id = ? LIMIT 1`,
       [decoded.sub]
     );
 
@@ -71,8 +71,8 @@ async function optionalAuth(req, _res, next) {
 
     const decoded = jwt.verify(token, config.jwt.secret);
     const [rows] = await pool.execute(
-      `SELECT id, nik, nama, no_hp, role, alamat, status, foto_profil
-       FROM users WHERE id = ? AND status = 'active' LIMIT 1`,
+      `SELECT id, nik, nama, no_hp, peran AS role, alamat, status, foto_profil
+       FROM pengguna WHERE id = ? AND status = 'active' LIMIT 1`,
       [decoded.sub]
     );
     req.user = rows[0] || null;

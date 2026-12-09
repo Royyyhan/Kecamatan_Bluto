@@ -38,14 +38,14 @@ function dateConditions(column, range) {
 async function getAdminDashboard(req, res, next) {
   try {
     const range = readDateRange(req.query);
-    const suratDate = dateConditions('sa.submitted_at', range);
-    const emergencyDate = dateConditions('er.created_at', range);
-    const complaintDate = dateConditions('c.created_at', range);
-    const auditDate = dateConditions('al.created_at', range);
+    const suratDate = dateConditions('sa.diajukan_pada', range);
+    const emergencyDate = dateConditions('er.dibuat_pada', range);
+    const complaintDate = dateConditions('c.dibuat_pada', range);
+    const auditDate = dateConditions('al.dibuat_pada', range);
 
     const [suratStatsRows] = await pool.execute(
       `SELECT COUNT(*) AS total, status, COUNT(*) AS jumlah
-       FROM surat_applications sa ${suratDate.sql} GROUP BY status WITH ROLLUP`,
+       FROM pengajuan_surat sa ${suratDate.sql} GROUP BY status WITH ROLLUP`,
       suratDate.params
     );
     const suratStatusRows = suratStatsRows.filter((row) => row.status !== null);
@@ -57,49 +57,49 @@ async function getAdminDashboard(req, res, next) {
     const [[emergencyStats]] = await pool.execute(
       `SELECT COUNT(*) AS total,
               SUM(CASE WHEN status = 'Baru' THEN 1 ELSE 0 END) AS menunggu
-       FROM emergency_reports er ${emergencyDate.sql}`,
+       FROM laporan_darurat er ${emergencyDate.sql}`,
       emergencyDate.params
     );
     const [[complaintStats]] = await pool.execute(
       `SELECT COUNT(*) AS total,
               SUM(CASE WHEN status IN ('Baru', 'Sedang Diproses') THEN 1 ELSE 0 END) AS menunggu
-       FROM complaints c ${complaintDate.sql}`,
+       FROM pengaduan c ${complaintDate.sql}`,
       complaintDate.params
     );
 
     const [latestSurat] = await pool.execute(
-      `SELECT sa.id, sa.nomor_pengajuan, sa.status, sa.submitted_at, st.nama_layanan, u.nama AS pemohon_nama
-       FROM surat_applications sa
-       JOIN service_types st ON st.id = sa.service_type_id
-       JOIN users u ON u.id = sa.user_id
-       ${suratDate.sql} ORDER BY sa.submitted_at DESC LIMIT 5`,
+      `SELECT sa.id, sa.nomor_pengajuan, sa.status, sa.diajukan_pada, st.nama_layanan, u.nama AS pemohon_nama
+       FROM pengajuan_surat sa
+       JOIN jenis_layanan st ON st.id = sa.id_jenis_layanan
+       JOIN pengguna u ON u.id = sa.id_pengguna
+       ${suratDate.sql} ORDER BY sa.diajukan_pada DESC LIMIT 5`,
       suratDate.params
     );
     const [latestEmergency] = await pool.execute(
-      `SELECT er.id, er.judul, er.jenis_kejadian, er.lokasi, er.status, er.created_at, u.nama AS pelapor_nama
-       FROM emergency_reports er JOIN users u ON u.id = er.user_id
-       ${emergencyDate.sql} ORDER BY er.created_at DESC LIMIT 5`,
+      `SELECT er.id, er.judul, er.jenis_kejadian, er.lokasi, er.status, er.dibuat_pada, u.nama AS pelapor_nama
+       FROM laporan_darurat er JOIN pengguna u ON u.id = er.id_pengguna
+       ${emergencyDate.sql} ORDER BY er.dibuat_pada DESC LIMIT 5`,
       emergencyDate.params
     );
     const [latestComplaints] = await pool.execute(
-      `SELECT c.id, c.judul, c.status, c.created_at, u.nama AS pelapor_nama
-       FROM complaints c JOIN users u ON u.id = c.user_id
-       ${complaintDate.sql} ORDER BY c.created_at DESC LIMIT 5`,
+      `SELECT c.id, c.judul, c.status, c.dibuat_pada, u.nama AS pelapor_nama
+       FROM pengaduan c JOIN pengguna u ON u.id = c.id_pengguna
+       ${complaintDate.sql} ORDER BY c.dibuat_pada DESC LIMIT 5`,
       complaintDate.params
     );
     const [auditLogs] = await pool.execute(
-      `SELECT al.id, al.aktivitas, al.tabel_terkait, al.record_id, al.deskripsi, al.created_at,
+      `SELECT al.id, al.aktivitas, al.tabel_terkait, al.id_rekaman, al.deskripsi, al.dibuat_pada,
               u.nama AS actor_nama
-       FROM audit_logs al LEFT JOIN users u ON u.id = al.user_id
-       ${auditDate.sql} ORDER BY al.created_at DESC LIMIT 20`,
+       FROM log_audit al LEFT JOIN pengguna u ON u.id = al.id_pengguna
+       ${auditDate.sql} ORDER BY al.dibuat_pada DESC LIMIT 20`,
       auditDate.params
     );
     const [emergencyByStatus] = await pool.execute(
-      `SELECT status, COUNT(*) AS jumlah FROM emergency_reports er ${emergencyDate.sql} GROUP BY status`,
+      `SELECT status, COUNT(*) AS jumlah FROM laporan_darurat er ${emergencyDate.sql} GROUP BY status`,
       emergencyDate.params
     );
     const [complaintsByStatus] = await pool.execute(
-      `SELECT status, COUNT(*) AS jumlah FROM complaints c ${complaintDate.sql} GROUP BY status`,
+      `SELECT status, COUNT(*) AS jumlah FROM pengaduan c ${complaintDate.sql} GROUP BY status`,
       complaintDate.params
     );
 
@@ -139,32 +139,32 @@ async function getAdminDashboard(req, res, next) {
 async function exportAdminReport(req, res, next) {
   try {
     const range = readDateRange(req.query);
-    const suratDate = dateConditions('sa.submitted_at', range);
-    const emergencyDate = dateConditions('er.created_at', range);
-    const complaintDate = dateConditions('c.created_at', range);
+    const suratDate = dateConditions('sa.diajukan_pada', range);
+    const emergencyDate = dateConditions('er.dibuat_pada', range);
+    const complaintDate = dateConditions('c.dibuat_pada', range);
     const [suratRows] = await pool.execute(
       `SELECT 'E-Surat' AS layanan, sa.urgensi,
               sa.nomor_pengajuan AS nomor,
               u.nama AS warga, u.nik, st.nama_layanan AS rincian,
-              sa.status, sa.submitted_at AS tanggal
-       FROM surat_applications sa JOIN users u ON u.id = sa.user_id
-       JOIN service_types st ON st.id = sa.service_type_id
+              sa.status, sa.diajukan_pada AS tanggal
+       FROM pengajuan_surat sa JOIN pengguna u ON u.id = sa.id_pengguna
+       JOIN jenis_layanan st ON st.id = sa.id_jenis_layanan
        ${suratDate.sql}`,
       suratDate.params
     );
     const [emergencyRows] = await pool.execute(
       `SELECT 'Emergensi' AS layanan, CONCAT('EMG-', er.id) AS nomor,
               u.nama AS warga, u.nik, CONCAT(er.judul, ' — ', er.lokasi) AS rincian,
-              er.status, er.created_at AS tanggal
-       FROM emergency_reports er JOIN users u ON u.id = er.user_id
+              er.status, er.dibuat_pada AS tanggal
+       FROM laporan_darurat er JOIN pengguna u ON u.id = er.id_pengguna
        ${emergencyDate.sql}`,
       emergencyDate.params
     );
     const [complaintRows] = await pool.execute(
       `SELECT 'E-Complain' AS layanan, CONCAT('CMP-', c.id) AS nomor,
               u.nama AS warga, u.nik, c.judul AS rincian,
-              c.status, c.created_at AS tanggal
-       FROM complaints c JOIN users u ON u.id = c.user_id
+              c.status, c.dibuat_pada AS tanggal
+       FROM pengaduan c JOIN pengguna u ON u.id = c.id_pengguna
        ${complaintDate.sql}`,
       complaintDate.params
     );

@@ -360,7 +360,7 @@ export default function HomePage() {
                     <div className="p-5 flex-1 flex flex-col">
                       <div className="flex items-center justify-between text-xs text-slate-500 mb-2">
                         <span className="font-semibold text-desa-700 uppercase">{item.sub_kategori || item.kategori}</span>
-                        <span>{formatDate(item.published_at || item.created_at)}</span>
+                        <span>{formatDate(item.diterbitkan_pada || item.dibuat_pada)}</span>
                       </div>
                       <h3 className="font-bold text-slate-900 group-hover:text-desa-700 line-clamp-2">{item.judul}</h3>
                       <p className="text-sm text-slate-600 mt-2 line-clamp-3 flex-1">{item.ringkasan}</p>

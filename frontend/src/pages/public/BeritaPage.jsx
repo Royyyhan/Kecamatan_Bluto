@@ -125,7 +125,7 @@ export default function BeritaPage() {
                 <div className="p-5">
                   <div className="flex items-center justify-between gap-3 text-xs text-slate-500 mb-2">
                     <span className="px-2.5 py-1 rounded-full bg-desa-50 text-desa-700 font-semibold">{item.kategori}</span>
-                    <time dateTime={item.tanggal}>{formatDate(item.tanggal || item.created_at)}</time>
+                    <time dateTime={item.tanggal}>{formatDate(item.tanggal || item.dibuat_pada)}</time>
                   </div>
                   <h2 className="font-bold text-slate-900 text-lg">{item.judul}</h2>
                   <p className="text-sm text-slate-600 mt-2 whitespace-pre-line">{item.deskripsi}</p>

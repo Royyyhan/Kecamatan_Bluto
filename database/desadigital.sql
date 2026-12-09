@@ -17,38 +17,38 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- ----------------------------------------------------------------------------
 -- 1. Tabel users (Warga & Aparat/Admin Desa)
 -- ----------------------------------------------------------------------------
-DROP TABLE IF EXISTS `audit_logs`;
-DROP TABLE IF EXISTS `notifications`;
-DROP TABLE IF EXISTS `gallery_items`;
-DROP TABLE IF EXISTS `village_finances`;
-DROP TABLE IF EXISTS `demographic_statistics`;
-DROP TABLE IF EXISTS `posts`;
-DROP TABLE IF EXISTS `products`;
-DROP TABLE IF EXISTS `product_categories`;
-DROP TABLE IF EXISTS `complaints`;
-DROP TABLE IF EXISTS `emergency_reports`;
-DROP TABLE IF EXISTS `uploaded_files`;
-DROP TABLE IF EXISTS `surat_application_documents`;
-DROP TABLE IF EXISTS `surat_applications`;
-DROP TABLE IF EXISTS `service_types`;
-DROP TABLE IF EXISTS `village_profile`;
-DROP TABLE IF EXISTS `users`;
+DROP TABLE IF EXISTS `log_audit`;
+DROP TABLE IF EXISTS `notifikasi`;
+DROP TABLE IF EXISTS `galeri_desa`;
+DROP TABLE IF EXISTS `keuangan_desa`;
+DROP TABLE IF EXISTS `statistik_demografi`;
+DROP TABLE IF EXISTS `postingan`;
+DROP TABLE IF EXISTS `produk`;
+DROP TABLE IF EXISTS `kategori_produk`;
+DROP TABLE IF EXISTS `pengaduan`;
+DROP TABLE IF EXISTS `laporan_darurat`;
+DROP TABLE IF EXISTS `file_unggahan`;
+DROP TABLE IF EXISTS `dokumen_pengajuan_surat`;
+DROP TABLE IF EXISTS `pengajuan_surat`;
+DROP TABLE IF EXISTS `jenis_layanan`;
+DROP TABLE IF EXISTS `profil_desa`;
+DROP TABLE IF EXISTS `pengguna`;
 
-CREATE TABLE `users` (
+CREATE TABLE `pengguna` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `nik` CHAR(16) NOT NULL,
   `nama` VARCHAR(120) NOT NULL,
   `no_hp` VARCHAR(20) NOT NULL,
-  `password_hash` VARCHAR(255) NOT NULL,
-  `role` ENUM('user', 'admin') NOT NULL DEFAULT 'user',
+  `kata_sandi_hash` VARCHAR(255) NOT NULL,
+  `peran` ENUM('user', 'admin') NOT NULL DEFAULT 'user',
   `alamat` TEXT NOT NULL,
   `status` ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
   `foto_profil` VARCHAR(255) NULL,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `dibuat_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `diperbarui_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_users_nik` (`nik`),
-  KEY `idx_users_role` (`role`),
+  KEY `idx_users_role` (`peran`),
   KEY `idx_users_status` (`status`),
   KEY `idx_users_nama` (`nama`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -56,7 +56,7 @@ CREATE TABLE `users` (
 -- ----------------------------------------------------------------------------
 -- 2. Tabel village_profile (Profil & Identitas Desa)
 -- ----------------------------------------------------------------------------
-CREATE TABLE `village_profile` (
+CREATE TABLE `profil_desa` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `nama_desa` VARCHAR(120) NOT NULL,
   `kecamatan` VARCHAR(120) NULL,
@@ -78,98 +78,98 @@ CREATE TABLE `village_profile` (
   `jam_pelayanan` VARCHAR(150) NULL,
   `logo` VARCHAR(255) NULL,
   `banner` VARCHAR(255) NULL,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `dibuat_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `diperbarui_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
 -- 3. Tabel service_types (Jenis Layanan E-Surat berdasarkan SOP)
 -- ----------------------------------------------------------------------------
-CREATE TABLE `service_types` (
+CREATE TABLE `jenis_layanan` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `kode_layanan` VARCHAR(50) NOT NULL,
   `nama_layanan` VARCHAR(150) NOT NULL,
   `kategori` ENUM('Surat Keterangan', 'Surat Permohonan', 'Surat Pernikahan') NOT NULL,
   `deskripsi` TEXT NULL,
   `persyaratan` JSON NOT NULL,
-  `form_schema` JSON NOT NULL,
+  `skema_formulir` JSON NOT NULL,
   `estimasi_waktu` VARCHAR(60) NOT NULL DEFAULT '1-3 Hari Kerja',
-  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `aktif` TINYINT(1) NOT NULL DEFAULT 1,
+  `dibuat_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `diperbarui_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_service_types_kode` (`kode_layanan`),
   KEY `idx_service_types_kategori` (`kategori`),
-  KEY `idx_service_types_active` (`is_active`)
+  KEY `idx_service_types_active` (`aktif`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
 -- 4. Tabel surat_applications (Pengajuan E-Surat Warga)
 -- ----------------------------------------------------------------------------
-CREATE TABLE `surat_applications` (
+CREATE TABLE `pengajuan_surat` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `nomor_pengajuan` VARCHAR(40) NOT NULL,
-  `user_id` BIGINT UNSIGNED NOT NULL,
-  `service_type_id` INT UNSIGNED NOT NULL,
-  `form_data` JSON NOT NULL,
-  `lampiran_path` TEXT NULL,
+  `id_pengguna` BIGINT UNSIGNED NOT NULL,
+  `id_jenis_layanan` INT UNSIGNED NOT NULL,
+  `data_formulir` JSON NOT NULL,
+  `daftar_lampiran` TEXT NULL,
   `status` ENUM('Diajukan', 'Sedang Ditinjau', 'Perlu Perbaikan', 'Disetujui', 'Ditolak', 'Selesai') NOT NULL DEFAULT 'Diajukan',
   `urgensi` VARCHAR(30) NOT NULL DEFAULT 'Tidak mendesak',
   `catatan_admin` TEXT NULL,
-  `processed_by` BIGINT UNSIGNED NULL,
-  `document_path` TEXT NULL,
-  `submitted_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `diproses_oleh` BIGINT UNSIGNED NULL,
+  `daftar_dokumen` TEXT NULL,
+  `diajukan_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `diperbarui_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_surat_nomor` (`nomor_pengajuan`),
-  KEY `idx_surat_user` (`user_id`),
-  KEY `idx_surat_service` (`service_type_id`),
+  KEY `idx_surat_user` (`id_pengguna`),
+  KEY `idx_surat_service` (`id_jenis_layanan`),
   KEY `idx_surat_status` (`status`),
-  KEY `idx_surat_processed_by` (`processed_by`),
-  CONSTRAINT `fk_surat_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
-  CONSTRAINT `fk_surat_service_type` FOREIGN KEY (`service_type_id`) REFERENCES `service_types` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
-  CONSTRAINT `fk_surat_processed_by` FOREIGN KEY (`processed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+  KEY `idx_surat_processed_by` (`diproses_oleh`),
+  CONSTRAINT `fk_surat_user` FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_surat_service_type` FOREIGN KEY (`id_jenis_layanan`) REFERENCES `jenis_layanan` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_surat_processed_by` FOREIGN KEY (`diproses_oleh`) REFERENCES `pengguna` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `surat_application_documents` (
+CREATE TABLE `dokumen_pengajuan_surat` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `application_id` BIGINT UNSIGNED NOT NULL,
-  `original_name` VARCHAR(255) NOT NULL,
-  `mime_type` VARCHAR(120) NOT NULL DEFAULT 'application/pdf',
-  `file_size` BIGINT UNSIGNED NOT NULL,
-  `file_data` LONGBLOB NOT NULL,
-  `is_draft` TINYINT(1) NOT NULL DEFAULT 0,
-  `created_by` BIGINT UNSIGNED NULL,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `id_pengajuan` BIGINT UNSIGNED NOT NULL,
+  `nama_asli` VARCHAR(255) NOT NULL,
+  `tipe_mime` VARCHAR(120) NOT NULL DEFAULT 'application/pdf',
+  `ukuran_file` BIGINT UNSIGNED NOT NULL,
+  `data_file` LONGBLOB NOT NULL,
+  `adalah_draf` TINYINT(1) NOT NULL DEFAULT 0,
+  `dibuat_oleh` BIGINT UNSIGNED NULL,
+  `dibuat_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_surat_document_application` (`application_id`),
-  CONSTRAINT `fk_surat_document_application` FOREIGN KEY (`application_id`)
-    REFERENCES `surat_applications` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+  KEY `idx_surat_document_application` (`id_pengajuan`),
+  CONSTRAINT `fk_surat_document_application` FOREIGN KEY (`id_pengajuan`)
+    REFERENCES `pengajuan_surat` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE `uploaded_files` (
+CREATE TABLE `file_unggahan` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `storage_key` VARCHAR(255) NOT NULL,
-  `visibility` ENUM('public', 'private') NOT NULL DEFAULT 'public',
+  `kunci_penyimpanan` VARCHAR(255) NOT NULL,
+  `visibilitas` ENUM('publik', 'privat') NOT NULL DEFAULT 'publik',
   `folder` VARCHAR(60) NOT NULL,
-  `original_name` VARCHAR(255) NOT NULL,
-  `mime_type` VARCHAR(120) NOT NULL,
-  `file_size` BIGINT UNSIGNED NOT NULL,
-  `file_data` LONGBLOB NOT NULL,
-  `created_by` BIGINT UNSIGNED NULL,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `nama_asli` VARCHAR(255) NOT NULL,
+  `tipe_mime` VARCHAR(120) NOT NULL,
+  `ukuran_file` BIGINT UNSIGNED NOT NULL,
+  `data_file` LONGBLOB NOT NULL,
+  `dibuat_oleh` BIGINT UNSIGNED NULL,
+  `dibuat_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_uploaded_files_storage_key` (`storage_key`),
-  KEY `idx_uploaded_files_visibility_folder` (`visibility`, `folder`)
+  UNIQUE KEY `uq_uploaded_files_storage_key` (`kunci_penyimpanan`),
+  KEY `idx_uploaded_files_visibility_folder` (`visibilitas`, `folder`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
 -- 5. Tabel emergency_reports (Laporan Kejadian Darurat)
 -- ----------------------------------------------------------------------------
-CREATE TABLE `emergency_reports` (
+CREATE TABLE `laporan_darurat` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `user_id` BIGINT UNSIGNED NOT NULL,
+  `id_pengguna` BIGINT UNSIGNED NOT NULL,
   `jenis_kejadian` VARCHAR(100) NOT NULL DEFAULT 'Keamanan & Ketertiban',
   `judul` VARCHAR(150) NOT NULL,
   `lokasi` VARCHAR(255) NOT NULL,
@@ -177,48 +177,48 @@ CREATE TABLE `emergency_reports` (
   `foto` VARCHAR(255) NULL,
   `status` ENUM('Baru', 'Diproses', 'Selesai') NOT NULL DEFAULT 'Baru',
   `catatan_admin` TEXT NULL,
-  `processed_by` BIGINT UNSIGNED NULL,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `diproses_oleh` BIGINT UNSIGNED NULL,
+  `dibuat_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `diperbarui_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_emergency_user` (`user_id`),
+  KEY `idx_emergency_user` (`id_pengguna`),
   KEY `idx_emergency_status` (`status`),
-  KEY `idx_emergency_processed_by` (`processed_by`),
-  CONSTRAINT `fk_emergency_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
-  CONSTRAINT `fk_emergency_processed_by` FOREIGN KEY (`processed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+  KEY `idx_emergency_processed_by` (`diproses_oleh`),
+  CONSTRAINT `fk_emergency_user` FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_emergency_processed_by` FOREIGN KEY (`diproses_oleh`) REFERENCES `pengguna` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
 -- 6. Tabel complaints (Layanan E-Complain / Pengaduan Masyarakat)
 -- ----------------------------------------------------------------------------
-CREATE TABLE `complaints` (
+CREATE TABLE `pengaduan` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `user_id` BIGINT UNSIGNED NOT NULL,
+  `id_pengguna` BIGINT UNSIGNED NOT NULL,
   `judul` VARCHAR(150) NOT NULL,
   `keterangan` TEXT NOT NULL,
   `status` ENUM('Baru', 'Sedang Diproses', 'Selesai', 'Ditolak') NOT NULL DEFAULT 'Baru',
   `tanggapan_admin` TEXT NULL,
-  `processed_by` BIGINT UNSIGNED NULL,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `diproses_oleh` BIGINT UNSIGNED NULL,
+  `dibuat_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `diperbarui_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_complaints_user` (`user_id`),
+  KEY `idx_complaints_user` (`id_pengguna`),
   KEY `idx_complaints_status` (`status`),
-  KEY `idx_complaints_processed_by` (`processed_by`),
-  CONSTRAINT `fk_complaints_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
-  CONSTRAINT `fk_complaints_processed_by` FOREIGN KEY (`processed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+  KEY `idx_complaints_processed_by` (`diproses_oleh`),
+  CONSTRAINT `fk_complaints_user` FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_complaints_processed_by` FOREIGN KEY (`diproses_oleh`) REFERENCES `pengguna` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
 -- 7. Tabel product_categories (Kategori Market UMKM sesuai SOP)
 -- ----------------------------------------------------------------------------
-CREATE TABLE `product_categories` (
+CREATE TABLE `kategori_produk` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `nama_kategori` VARCHAR(80) NOT NULL,
   `slug` VARCHAR(80) NOT NULL,
   `deskripsi` TEXT NULL,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `dibuat_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `diperbarui_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_product_categories_nama` (`nama_kategori`),
   UNIQUE KEY `uq_product_categories_slug` (`slug`)
@@ -227,10 +227,10 @@ CREATE TABLE `product_categories` (
 -- ----------------------------------------------------------------------------
 -- 8. Tabel products (Produk Market UMKM Desa)
 -- ----------------------------------------------------------------------------
-CREATE TABLE `products` (
+CREATE TABLE `produk` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `category_id` INT UNSIGNED NOT NULL,
-  `created_by` BIGINT UNSIGNED NOT NULL,
+  `id_kategori` INT UNSIGNED NOT NULL,
+  `dibuat_oleh` BIGINT UNSIGNED NOT NULL,
   `nama_produk` VARCHAR(150) NOT NULL,
   `deskripsi` TEXT NOT NULL,
   `harga` DECIMAL(12, 2) NOT NULL,
@@ -238,22 +238,22 @@ CREATE TABLE `products` (
   `foto` VARCHAR(255) NULL,
   `status` ENUM('pending', 'published', 'rejected', 'archived') NOT NULL DEFAULT 'published',
   `catatan_admin` TEXT NULL,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `dibuat_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `diperbarui_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_products_category` (`category_id`),
-  KEY `idx_products_created_by` (`created_by`),
+  KEY `idx_products_category` (`id_kategori`),
+  KEY `idx_products_created_by` (`dibuat_oleh`),
   KEY `idx_products_status` (`status`),
-  CONSTRAINT `fk_products_category` FOREIGN KEY (`category_id`) REFERENCES `product_categories` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
-  CONSTRAINT `fk_products_user` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+  CONSTRAINT `fk_products_category` FOREIGN KEY (`id_kategori`) REFERENCES `kategori_produk` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_products_user` FOREIGN KEY (`dibuat_oleh`) REFERENCES `pengguna` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
 -- 9. Tabel posts (Berita, Edukasi, dan Pengumuman Desa)
 -- ----------------------------------------------------------------------------
-CREATE TABLE `posts` (
+CREATE TABLE `postingan` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `author_id` BIGINT UNSIGNED NULL,
+  `id_penulis` BIGINT UNSIGNED NULL,
   `kategori` ENUM('berita', 'edukasi', 'pengumuman') NOT NULL DEFAULT 'berita',
   `sub_kategori` VARCHAR(80) NULL,
   `judul` VARCHAR(200) NOT NULL,
@@ -261,24 +261,24 @@ CREATE TABLE `posts` (
   `ringkasan` TEXT NOT NULL,
   `konten` LONGTEXT NOT NULL,
   `gambar` VARCHAR(255) NULL,
-  `video_url` VARCHAR(255) NULL,
+  `tautan_video` VARCHAR(255) NULL,
   `status` ENUM('draft', 'published') NOT NULL DEFAULT 'draft',
-  `published_at` DATETIME NULL,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `diterbitkan_pada` DATETIME NULL,
+  `dibuat_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `diperbarui_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_posts_slug` (`slug`),
-  KEY `idx_posts_author` (`author_id`),
+  KEY `idx_posts_author` (`id_penulis`),
   KEY `idx_posts_kategori` (`kategori`),
   KEY `idx_posts_status` (`status`),
-  KEY `idx_posts_published_at` (`published_at`),
-  CONSTRAINT `fk_posts_author` FOREIGN KEY (`author_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+  KEY `idx_posts_published_at` (`diterbitkan_pada`),
+  CONSTRAINT `fk_posts_author` FOREIGN KEY (`id_penulis`) REFERENCES `pengguna` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
 -- 10. Tabel demographic_statistics (Statistik Demografi Agregat)
 -- ----------------------------------------------------------------------------
-CREATE TABLE `demographic_statistics` (
+CREATE TABLE `statistik_demografi` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `kategori` VARCHAR(80) NOT NULL,
   `nama_indikator` VARCHAR(150) NOT NULL,
@@ -286,9 +286,9 @@ CREATE TABLE `demographic_statistics` (
   `satuan` VARCHAR(40) NOT NULL DEFAULT 'Jiwa',
   `tahun` SMALLINT UNSIGNED NOT NULL,
   `keterangan` VARCHAR(255) NULL,
-  `is_demo` TINYINT(1) NOT NULL DEFAULT 0,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `adalah_demo` TINYINT(1) NOT NULL DEFAULT 0,
+  `dibuat_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `diperbarui_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_demografi_kategori` (`kategori`),
   KEY `idx_demografi_tahun` (`tahun`)
@@ -297,7 +297,7 @@ CREATE TABLE `demographic_statistics` (
 -- ----------------------------------------------------------------------------
 -- 11. Tabel village_finances (Transparansi APBDesa & Realisasi)
 -- ----------------------------------------------------------------------------
-CREATE TABLE `village_finances` (
+CREATE TABLE `keuangan_desa` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `tahun_anggaran` SMALLINT UNSIGNED NOT NULL,
   `jenis_anggaran` ENUM('pendapatan', 'belanja', 'pembiayaan') NOT NULL,
@@ -306,9 +306,9 @@ CREATE TABLE `village_finances` (
   `jumlah_anggaran` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
   `jumlah_realisasi` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
   `status_publikasi` ENUM('draft', 'published') NOT NULL DEFAULT 'published',
-  `is_demo` TINYINT(1) NOT NULL DEFAULT 0,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `adalah_demo` TINYINT(1) NOT NULL DEFAULT 0,
+  `dibuat_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `diperbarui_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_finances_tahun` (`tahun_anggaran`),
   KEY `idx_finances_jenis` (`jenis_anggaran`),
@@ -318,7 +318,7 @@ CREATE TABLE `village_finances` (
 -- ----------------------------------------------------------------------------
 -- 12. Tabel gallery_items (Galeri Dokumentasi Desa)
 -- ----------------------------------------------------------------------------
-CREATE TABLE `gallery_items` (
+CREATE TABLE `galeri_desa` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `judul` VARCHAR(150) NOT NULL,
   `kategori` VARCHAR(80) NOT NULL DEFAULT 'Kegiatan Desa',
@@ -326,49 +326,49 @@ CREATE TABLE `gallery_items` (
   `deskripsi` TEXT NULL,
   `tanggal` DATE NULL,
   `status` ENUM('draft', 'published') NOT NULL DEFAULT 'published',
-  `created_by` BIGINT UNSIGNED NULL,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `dibuat_oleh` BIGINT UNSIGNED NULL,
+  `dibuat_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `diperbarui_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_gallery_status` (`status`),
-  CONSTRAINT `fk_gallery_user` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+  CONSTRAINT `fk_gallery_user` FOREIGN KEY (`dibuat_oleh`) REFERENCES `pengguna` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
 -- 13. Tabel audit_logs (Jejak Aktivitas Admin / Sistem)
 -- ----------------------------------------------------------------------------
-CREATE TABLE `audit_logs` (
+CREATE TABLE `log_audit` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `user_id` BIGINT UNSIGNED NULL,
+  `id_pengguna` BIGINT UNSIGNED NULL,
   `aktivitas` VARCHAR(100) NOT NULL,
   `tabel_terkait` VARCHAR(80) NOT NULL,
-  `record_id` BIGINT UNSIGNED NULL,
+  `id_rekaman` BIGINT UNSIGNED NULL,
   `deskripsi` TEXT NOT NULL,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `dibuat_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_audit_user` (`user_id`),
+  KEY `idx_audit_user` (`id_pengguna`),
   KEY `idx_audit_tabel` (`tabel_terkait`),
-  KEY `idx_audit_created_at` (`created_at`),
-  CONSTRAINT `fk_audit_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+  KEY `idx_audit_created_at` (`dibuat_pada`),
+  CONSTRAINT `fk_audit_user` FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
 -- 14. Tabel notifications (Notifikasi per akun)
 -- ----------------------------------------------------------------------------
-CREATE TABLE `notifications` (
+CREATE TABLE `notifikasi` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `user_id` BIGINT UNSIGNED NOT NULL,
-  `type` VARCHAR(40) NOT NULL,
-  `title` VARCHAR(150) NOT NULL,
-  `message` VARCHAR(500) NOT NULL,
-  `link` VARCHAR(255) NOT NULL,
-  `entity_type` VARCHAR(40) NULL,
-  `entity_id` BIGINT UNSIGNED NULL,
-  `read_at` TIMESTAMP NULL DEFAULT NULL,
-  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `id_pengguna` BIGINT UNSIGNED NOT NULL,
+  `tipe` VARCHAR(40) NOT NULL,
+  `judul` VARCHAR(150) NOT NULL,
+  `pesan` VARCHAR(500) NOT NULL,
+  `tautan` VARCHAR(255) NOT NULL,
+  `tipe_entitas` VARCHAR(40) NULL,
+  `id_entitas` BIGINT UNSIGNED NULL,
+  `dibaca_pada` TIMESTAMP NULL DEFAULT NULL,
+  `dibuat_pada` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  KEY `idx_notifications_user_read_created` (`user_id`, `read_at`, `created_at`),
-  CONSTRAINT `fk_notifications_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+  KEY `idx_notifications_user_read_created` (`id_pengguna`, `dibaca_pada`, `dibuat_pada`),
+  CONSTRAINT `fk_notifications_user` FOREIGN KEY (`id_pengguna`) REFERENCES `pengguna` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;
@@ -378,7 +378,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- ============================================================================
 
 -- A. Profil Desa Awal (Placeholder Umum DesaDigital)
-INSERT INTO `village_profile` (
+INSERT INTO `profil_desa` (
   `nama_desa`, `kecamatan`, `kabupaten`, `provinsi`, `kode_pos`,
   `tagline`, `deskripsi`, `sejarah`, `visi`, `misi`, `kondisi_geografis`,
   `sambutan_kepala_desa`, `nama_kepala_desa`, `perangkat_desa`,
@@ -414,14 +414,14 @@ INSERT INTO `village_profile` (
 );
 
 -- B. Kategori Produk Market UMKM (Sesuai SOP: Buku, Dapur, Elektronik, Fashion)
-INSERT INTO `product_categories` (`nama_kategori`, `slug`, `deskripsi`) VALUES
+INSERT INTO `kategori_produk` (`nama_kategori`, `slug`, `deskripsi`) VALUES
   ('Buku', 'buku', 'Buku bacaan, perlengkapan tulis, dan produk literasi warga desa.'),
   ('Dapur', 'dapur', 'Kuliner lokal, bumbu dapur, bahan pangan, dan peralatan dapur UMKM desa.'),
   ('Elektronik', 'elektronik', 'Perangkat elektronik, aksesoris gadget, dan perlengkapan kantor.'),
   ('Fashion', 'fashion', 'Pakaian, kerajinan kain, aksesoris, dan produk sandang buatan warga.');
 
 -- C. Daftar Jenis Layanan E-Surat Berdasarkan SOP (11 Keterangan + 4 Permohonan + 1 Pernikahan)
-INSERT INTO `service_types` (`kode_layanan`, `nama_layanan`, `kategori`, `deskripsi`, `persyaratan`, `form_schema`, `estimasi_waktu`, `is_active`) VALUES
+INSERT INTO `jenis_layanan` (`kode_layanan`, `nama_layanan`, `kategori`, `deskripsi`, `persyaratan`, `skema_formulir`, `estimasi_waktu`, `aktif`) VALUES
   ('SK-TIDAK-MAMPU', 'Surat Keterangan Tidak Mampu', 'Surat Keterangan',
    'Surat keterangan kondisi ekonomi keluarga tidak mampu untuk keperluan pendidikan, kesehatan, atau bantuan sosial.',
    JSON_ARRAY('KTP Pemohon (NIK 16 digit)', 'Kartu Keluarga (KK)', 'Surat Pengantar RT/RW (bila diperlukan)', 'Keterangan tujuan penggunaan surat'),
@@ -593,7 +593,7 @@ INSERT INTO `service_types` (`kode_layanan`, `nama_layanan`, `kategori`, `deskri
    ), '2-3 Hari Kerja', 1);
 
 -- D. Berita, Edukasi & Pengumuman Contoh
-INSERT INTO `posts` (`author_id`, `kategori`, `sub_kategori`, `judul`, `slug`, `ringkasan`, `konten`, `gambar`, `video_url`, `status`, `published_at`) VALUES
+INSERT INTO `postingan` (`id_penulis`, `kategori`, `sub_kategori`, `judul`, `slug`, `ringkasan`, `konten`, `gambar`, `tautan_video`, `status`, `diterbitkan_pada`) VALUES
   (NULL, 'berita', 'Pemerintahan', 'Peluncuran Layanan Administrasi DesaDigital Terpadu', 'peluncuran-layanan-administrasi-desadigital-terpadu',
    'Pemerintah desa meluncurkan sistem DesaDigital untuk mempermudah pengajuan surat, pengaduan masyarakat, serta transparansi anggaran desa.',
    'Pemerintah desa resmi menghadirkan platform DesaDigital sebagai wujud modernisasi pelayanan publik tingkat desa. Melalui portal ini, warga dapat mengakses informasi desa secara terbuka, mengajukan 16 jenis layanan E-Surat, melaporkan kejadian darurat, menyampaikan pengaduan melalui E-Complain, serta mempromosikan produk UMKM lokal di fitur Market.\n\nLangkah ini diharapkan dapat memangkas waktu antrean administrasi dan meningkatkan partisipasi warga dalam pembangunan desa.',
@@ -620,7 +620,7 @@ INSERT INTO `posts` (`author_id`, `kategori`, `sub_kategori`, `judul`, `slug`, `
    '/uploads/public/edukasi-sampah.svg', 'https://www.youtube.com/embed/dQw4w9WgXcQ', 'published', '2026-12-02 11:00:00');
 
 -- E. Data Contoh Statistik Demografi (Ditandai is_demo = 1)
-INSERT INTO `demographic_statistics` (`kategori`, `nama_indikator`, `nilai`, `satuan`, `tahun`, `keterangan`, `is_demo`) VALUES
+INSERT INTO `statistik_demografi` (`kategori`, `nama_indikator`, `nilai`, `satuan`, `tahun`, `keterangan`, `adalah_demo`) VALUES
   ('Umum', 'Jumlah Penduduk Total', 3420, 'Jiwa', 2026, 'Data simulasi agregat kependudukan', 1),
   ('Umum', 'Jumlah Kepala Keluarga', 1045, 'KK', 2026, 'Data simulasi jumlah KK terdaftar', 1),
   ('Umum', 'Luas Wilayah Desa', 485.50, 'Hektar', 2026, 'Data simulasi luas wilayah administratif', 1),
@@ -640,7 +640,7 @@ INSERT INTO `demographic_statistics` (`kategori`, `nama_indikator`, `nilai`, `sa
   ('Pekerjaan', 'Mengurus Rumah Tangga & Lainnya', 540, 'Jiwa', 2026, 'Data simulasi aktivitas lainnya', 1);
 
 -- F. Data Contoh Transparansi APBDesa (Ditandai is_demo = 1)
-INSERT INTO `village_finances` (`tahun_anggaran`, `jenis_anggaran`, `kategori`, `deskripsi`, `jumlah_anggaran`, `jumlah_realisasi`, `status_publikasi`, `is_demo`) VALUES
+INSERT INTO `keuangan_desa` (`tahun_anggaran`, `jenis_anggaran`, `kategori`, `deskripsi`, `jumlah_anggaran`, `jumlah_realisasi`, `status_publikasi`, `adalah_demo`) VALUES
   (2026, 'pendapatan', 'Pendapatan Asli Desa (PADes)', 'Hasil usaha desa, pasar desa, dan pengelolaan aset desa (Data Simulasi)', 145000000.00, 128500000.00, 'published', 1),
   (2026, 'pendapatan', 'Dana Desa (DD)', 'Transfer APBN untuk pembangunan dan pemberdayaan desa (Data Simulasi)', 980000000.00, 882000000.00, 'published', 1),
   (2026, 'pendapatan', 'Alokasi Dana Desa (ADD)', 'Bagian dana perimbangan yang diterima kabupaten untuk desa (Data Simulasi)', 420000000.00, 395000000.00, 'published', 1),
@@ -654,7 +654,7 @@ INSERT INTO `village_finances` (`tahun_anggaran`, `jenis_anggaran`, `kategori`, 
   (2026, 'pembiayaan', 'Penyertaan Modal BUMDes', 'Penguatan permodalan unit usaha milik desa (Data Simulasi)', 100000000.00, 100000000.00, 'published', 1);
 
 -- G. Galeri Dokumentasi Desa (Data Simulasi)
-INSERT INTO `gallery_items` (`judul`, `kategori`, `gambar`, `deskripsi`, `tanggal`, `status`, `created_by`) VALUES
+INSERT INTO `galeri_desa` (`judul`, `kategori`, `gambar`, `deskripsi`, `tanggal`, `status`, `dibuat_oleh`) VALUES
   ('Pelayanan Digital Terpadu Balai Desa', 'Pemerintahan', '/uploads/public/galeri-pelayanan.svg', 'Dokumentasi simulasi layanan administrasi berbasis DesaDigital.', '2026-11-18', 'published', NULL),
   ('Gotong Royong Kebersihan Lingkungan', 'Kegiatan Warga', '/uploads/public/galeri-gotongroyong.svg', 'Dokumentasi simulasi kerja bakti warga membersihkan saluran air.', '2026-11-22', 'published', NULL),
   ('Bazar Produk UMKM Warga Desa', 'Ekonomi Lokal', '/uploads/public/galeri-umkm.svg', 'Dokumentasi simulasi pameran produk lokal desa dari kategori Dapur hingga Fashion.', '2026-11-29', 'published', NULL);

@@ -44,10 +44,10 @@ app.use('/api', apiRateLimiter);
 // Dokumen pribadi (lampiran surat, hasil surat, foto emergency) dilayani lewat endpoint terotentikasi.
 app.get('/uploads/public/*', async (req, res, next) => {
   try {
-    const file = await getUploadedFileByKey(req.path, 'public');
+    const file = await getUploadedFileByKey(req.path, 'publik');
     if (!file) return next();
     res.setHeader('Cache-Control', 'public, max-age=86400');
-    return res.type(file.mime_type || 'application/octet-stream').send(file.file_data);
+    return res.type(file.tipe_mime || 'application/octet-stream').send(file.data_file);
   } catch (err) {
     next(err);
   }

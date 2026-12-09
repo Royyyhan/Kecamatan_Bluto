@@ -57,7 +57,7 @@ export default function PostDetailPage() {
               {post.kategori} {post.sub_kategori ? `• ${post.sub_kategori}` : ''}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <Calendar className="w-4 h-4" /> {formatDate(post.published_at || post.created_at, true)}
+              <Calendar className="w-4 h-4" /> {formatDate(post.diterbitkan_pada || post.dibuat_pada, true)}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <User className="w-4 h-4" /> {post.author_nama || 'Redaksi DesaDigital'}
@@ -69,10 +69,10 @@ export default function PostDetailPage() {
             {post.ringkasan}
           </p>
 
-          {post.video_url && (
+          {post.tautan_video && (
             <div className="mt-8 rounded-2xl overflow-hidden border border-slate-200 aspect-video bg-slate-900">
               <iframe
-                src={post.video_url}
+                src={post.tautan_video}
                 title={post.judul}
                 className="w-full h-full"
                 allowFullScreen

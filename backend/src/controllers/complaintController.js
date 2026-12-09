@@ -9,7 +9,7 @@ async function listUserComplaints(req, res, next) {
     const { page, limit, offset } = parsePagination(req.query);
     const status = (req.query.status || '').trim();
 
-    const conditions = ['c.user_id = ?'];
+    const conditions = ['c.id_pengguna = ?'];
     const params = [req.user.id];
     if (status) {
       conditions.push('c.status = ?');
@@ -18,17 +18,17 @@ async function listUserComplaints(req, res, next) {
 
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
     const [countRows] = await pool.execute(
-      `SELECT COUNT(*) AS total FROM complaints c ${whereClause}`,
+      `SELECT COUNT(*) AS total FROM pengaduan c ${whereClause}`,
       params
     );
     const total = countRows[0].total;
 
     const [rows] = await pool.query(
       `SELECT c.*, proc.nama AS processed_by_nama
-       FROM complaints c
-       LEFT JOIN users proc ON proc.id = c.processed_by
+       FROM pengaduan c
+       LEFT JOIN pengguna proc ON proc.id = c.diproses_oleh
        ${whereClause}
-       ORDER BY c.created_at DESC
+       ORDER BY c.dibuat_pada DESC
        LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
@@ -47,12 +47,12 @@ async function createComplaint(req, res, next) {
   try {
     const parsed = complaintCreateSchema.parse(req.body);
     const [result] = await pool.execute(
-      `INSERT INTO complaints (user_id, judul, keterangan, status)
+      `INSERT INTO pengaduan (id_pengguna, judul, keterangan, status)
        VALUES (?, ?, ?, 'Baru')`,
       [req.user.id, parsed.judul, parsed.keterangan]
     );
 
-    const [rows] = await pool.execute('SELECT * FROM complaints WHERE id = ? LIMIT 1', [result.insertId]);
+    const [rows] = await pool.execute('SELECT * FROM pengaduan WHERE id = ? LIMIT 1', [result.insertId]);
     await notifyAdmins({
       type: 'new_complaint',
       title: 'E-Complain warga baru',
@@ -77,16 +77,16 @@ async function getComplaintDetail(req, res, next) {
     const [rows] = await pool.execute(
       `SELECT c.*, u.nama AS pelapor_nama, u.nik AS pelapor_nik, u.no_hp AS pelapor_no_hp,
               proc.nama AS processed_by_nama
-       FROM complaints c
-       JOIN users u ON u.id = c.user_id
-       LEFT JOIN users proc ON proc.id = c.processed_by
+       FROM pengaduan c
+       JOIN pengguna u ON u.id = c.id_pengguna
+       LEFT JOIN pengguna proc ON proc.id = c.diproses_oleh
        WHERE c.id = ? LIMIT 1`,
       [id]
     );
     if (rows.length === 0) {
       return errorResponse(res, { statusCode: 404, message: 'Pengaduan tidak ditemukan.' });
     }
-    if (req.user.role !== 'admin' && rows[0].user_id !== req.user.id) {
+    if (req.user.role !== 'admin' && rows[0].id_pengguna !== req.user.id) {
       return errorResponse(res, { statusCode: 403, message: 'Anda tidak berhak mengakses pengaduan ini.' });
     }
     return successResponse(res, { message: 'Detail pengaduan berhasil diambil.', data: rows[0] });
@@ -116,7 +116,7 @@ async function adminListComplaints(req, res, next) {
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const [countRows] = await pool.execute(
-      `SELECT COUNT(*) AS total FROM complaints c JOIN users u ON u.id = c.user_id ${whereClause}`,
+      `SELECT COUNT(*) AS total FROM pengaduan c JOIN pengguna u ON u.id = c.id_pengguna ${whereClause}`,
       params
     );
     const total = countRows[0].total;
@@ -124,11 +124,11 @@ async function adminListComplaints(req, res, next) {
     const [rows] = await pool.query(
       `SELECT c.*, u.nama AS pelapor_nama, u.nik AS pelapor_nik, u.no_hp AS pelapor_no_hp,
               proc.nama AS processed_by_nama
-       FROM complaints c
-       JOIN users u ON u.id = c.user_id
-       LEFT JOIN users proc ON proc.id = c.processed_by
+       FROM pengaduan c
+       JOIN pengguna u ON u.id = c.id_pengguna
+       LEFT JOIN pengguna proc ON proc.id = c.diproses_oleh
        ${whereClause}
-       ORDER BY c.created_at DESC
+       ORDER BY c.dibuat_pada DESC
        LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
@@ -148,27 +148,27 @@ async function adminUpdateComplaintStatus(req, res, next) {
     const id = Number(req.params.id);
     const parsed = complaintStatusSchema.parse(req.body);
 
-    const [existing] = await pool.execute('SELECT id, user_id, judul, status FROM complaints WHERE id = ? LIMIT 1', [id]);
+    const [existing] = await pool.execute('SELECT id, id_pengguna, judul, status FROM pengaduan WHERE id = ? LIMIT 1', [id]);
     if (existing.length === 0) {
       return errorResponse(res, { statusCode: 404, message: 'Pengaduan tidak ditemukan.' });
     }
 
     await pool.execute(
-      `UPDATE complaints SET status = ?, tanggapan_admin = ?, processed_by = ? WHERE id = ?`,
+      `UPDATE pengaduan SET status = ?, tanggapan_admin = ?, diproses_oleh = ? WHERE id = ?`,
       [parsed.status, parsed.tanggapan_admin || null, req.user.id, id]
     );
 
     await recordAuditLog({
       userId: req.user.id,
       aktivitas: 'UPDATE_COMPLAINT_STATUS',
-      tabelTerkait: 'complaints',
+      tabelTerkait: 'pengaduan',
       recordId: id,
       deskripsi: `Admin menindaklanjuti pengaduan "${existing[0].judul}" dengan status ${parsed.status}.`,
     });
 
     if (parsed.status === 'Selesai' && existing[0].status !== 'Selesai') {
       await notifyUser({
-        userId: existing[0].user_id,
+        userId: existing[0].id_pengguna,
         type: 'complaint_completed',
         title: 'E-Complain selesai ditindaklanjuti',
         message: `Pengaduan "${existing[0].judul}" telah selesai ditindaklanjuti aparat desa.`,
@@ -178,7 +178,7 @@ async function adminUpdateComplaintStatus(req, res, next) {
       });
     }
 
-    const [updated] = await pool.execute('SELECT * FROM complaints WHERE id = ? LIMIT 1', [id]);
+    const [updated] = await pool.execute('SELECT * FROM pengaduan WHERE id = ? LIMIT 1', [id]);
     return successResponse(res, {
       message: 'Status dan tanggapan pengaduan berhasil diperbarui.',
       data: updated[0],

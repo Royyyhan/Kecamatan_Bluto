@@ -7,8 +7,8 @@ const UPLOADS_ROOT = path.resolve(__dirname, '../../uploads');
 
 const DIRECTORIES = {
   public: path.join(UPLOADS_ROOT, 'public'),
-  products: path.join(UPLOADS_ROOT, 'public', 'products'),
-  posts: path.join(UPLOADS_ROOT, 'public', 'posts'),
+  produk: path.join(UPLOADS_ROOT, 'public', 'produk'),
+  postingan: path.join(UPLOADS_ROOT, 'public', 'postingan'),
   gallery: path.join(UPLOADS_ROOT, 'public', 'gallery'),
   village: path.join(UPLOADS_ROOT, 'public', 'village'),
   avatars: path.join(UPLOADS_ROOT, 'private', 'avatars'),
@@ -68,8 +68,8 @@ function createUploader({ dir, allowedMimes, maxSizeMb = 5, memoryStorage = true
   });
 }
 
-const uploadProductImage = createUploader({ dir: DIRECTORIES.products, allowedMimes: IMAGE_MIME_TYPES, maxSizeMb: 5 });
-const uploadPostImage = createUploader({ dir: DIRECTORIES.posts, allowedMimes: IMAGE_MIME_TYPES, maxSizeMb: 5 });
+const uploadProductImage = createUploader({ dir: DIRECTORIES.produk, allowedMimes: IMAGE_MIME_TYPES, maxSizeMb: 5 });
+const uploadPostImage = createUploader({ dir: DIRECTORIES.postingan, allowedMimes: IMAGE_MIME_TYPES, maxSizeMb: 5 });
 const uploadGalleryImage = createUploader({ dir: DIRECTORIES.gallery, allowedMimes: IMAGE_MIME_TYPES, maxSizeMb: 5 });
 const uploadVillageAssets = createUploader({ dir: DIRECTORIES.village, allowedMimes: IMAGE_MIME_TYPES, maxSizeMb: 5 });
 const uploadEmergencyImage = createUploader({ dir: DIRECTORIES.emergency, allowedMimes: IMAGE_MIME_TYPES, maxSizeMb: 5 });

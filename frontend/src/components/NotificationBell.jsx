@@ -5,33 +5,33 @@ import api from '../services/api';
 import { formatDate } from '../utils/formatters';
 
 function getNotificationTarget(item) {
-  let target = typeof item.link === 'string' && item.link.startsWith('/') && !item.link.startsWith('//')
-    ? item.link
+  let target = typeof item.tautan === 'string' && item.tautan.startsWith('/') && !item.tautan.startsWith('//')
+    ? item.tautan
     : '/';
-  const entityId = Number(item.entity_id);
-  if (item.type === 'surat_revision' && entityId > 0) {
+  const entityId = Number(item.id_entitas);
+  if (item.tipe === 'surat_revision' && entityId > 0) {
     target = `/user/e-surat?applicationId=${encodeURIComponent(entityId)}&action=edit`;
-  } else if (item.type === 'surat_completed' && entityId > 0) {
+  } else if (item.tipe === 'surat_completed' && entityId > 0) {
     target = `/user/e-surat?applicationId=${encodeURIComponent(entityId)}`;
-  } else if (item.type === 'emergency_completed' && entityId > 0) {
+  } else if (item.tipe === 'emergency_completed' && entityId > 0) {
     target = `/user/emergency?reportId=${encodeURIComponent(entityId)}`;
-  } else if (item.type === 'complaint_completed' && entityId > 0) {
+  } else if (item.tipe === 'complaint_completed' && entityId > 0) {
     target = `/user/e-complain?complaintId=${encodeURIComponent(entityId)}`;
-  } else if (item.type === 'new_surat' || item.type === 'updated_surat') {
+  } else if (item.tipe === 'new_surat' || item.tipe === 'updated_surat') {
     if (entityId > 0) target = `/admin/surat?applicationId=${encodeURIComponent(entityId)}`;
-  } else if (item.type === 'new_emergency') {
+  } else if (item.tipe === 'new_emergency') {
     if (entityId > 0) target = `/admin/emergency?reportId=${encodeURIComponent(entityId)}`;
-  } else if (item.type === 'new_complaint') {
+  } else if (item.tipe === 'new_complaint') {
     if (entityId > 0) target = `/admin/pengaduan?complaintId=${encodeURIComponent(entityId)}`;
   }
   return target;
 }
 
 function getNotificationTitle(item) {
-  if (item.type === 'new_emergency' && !item.title?.toUpperCase().startsWith('DARURAT')) {
-    return `DARURAT: ${item.title || 'Laporan Emergensi baru'}`;
+  if (item.tipe === 'new_emergency' && !item.judul?.toUpperCase().startsWith('DARURAT')) {
+    return `DARURAT: ${item.judul || 'Laporan Emergensi baru'}`;
   }
-  return item.title;
+  return item.judul;
 }
 
 export default function NotificationBell({ variant = 'dark' }) {
@@ -49,15 +49,15 @@ export default function NotificationBell({ variant = 'dark' }) {
     if (!('Notification' in window) || window.Notification.permission !== 'granted') return;
     try {
       const notice = new window.Notification(getNotificationTitle(item), {
-        body: item.message || 'Ada pembaruan layanan. Buka DesaDigital untuk melihat detail.',
+        body: item.pesan || 'Ada pembaruan layanan. Buka DesaDigital untuk melihat detail.',
         tag: `desadigital-${item.id}`,
-        requireInteraction: item.type === 'new_emergency',
+        requireInteraction: item.tipe === 'new_emergency',
       });
       notice.onclick = () => {
         window.focus();
-        if (!item.read_at) {
+        if (!item.dibaca_pada) {
           api.patch(`/notifications/${item.id}/read`).then(() => {
-            setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, read_at: new Date().toISOString() } : entry));
+            setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, dibaca_pada: new Date().toISOString() } : entry));
             setUnreadCount((count) => Math.max(0, count - 1));
           }).catch(() => {});
         }
@@ -78,7 +78,7 @@ export default function NotificationBell({ variant = 'dark' }) {
       } else {
         const knownIds = knownIdsRef.current;
         nextItems
-          .filter((item) => !item.read_at && !knownIds.has(String(item.id)))
+          .filter((item) => !item.dibaca_pada && !knownIds.has(String(item.id)))
           .forEach(showBrowserNotification);
         nextItems.forEach((item) => knownIds.add(String(item.id)));
       }
@@ -96,10 +96,10 @@ export default function NotificationBell({ variant = 'dark' }) {
   }, [refresh]);
 
   const openNotification = async (item) => {
-    if (!item.read_at) {
+    if (!item.dibaca_pada) {
       try {
         await api.patch(`/notifications/${item.id}/read`);
-        setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, read_at: new Date().toISOString() } : entry));
+        setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, dibaca_pada: new Date().toISOString() } : entry));
         setUnreadCount((count) => Math.max(0, count - 1));
       } catch {
         // Navigasi tetap dibuka; status baca akan disinkronkan saat refresh.
@@ -133,7 +133,7 @@ export default function NotificationBell({ variant = 'dark' }) {
     try {
       await api.patch('/notifications/read-all');
       const readAt = new Date().toISOString();
-      setItems((current) => current.map((item) => ({ ...item, read_at: item.read_at || readAt })));
+      setItems((current) => current.map((item) => ({ ...item, dibaca_pada: item.dibaca_pada || readAt })));
       setUnreadCount(0);
     } catch {
       refresh();
@@ -186,14 +186,14 @@ export default function NotificationBell({ variant = 'dark' }) {
                 key={item.id}
                 type="button"
                 onClick={() => openNotification(item)}
-                className={`w-full text-left px-4 py-3 border-b border-slate-100 hover:bg-slate-50 ${item.type === 'new_emergency' && !item.read_at ? 'bg-rose-50' : item.read_at ? 'bg-white' : 'bg-desa-50/70'}`}
+                className={`w-full text-left px-4 py-3 border-b border-slate-100 hover:bg-slate-50 ${item.tipe === 'new_emergency' && !item.dibaca_pada ? 'bg-rose-50' : item.dibaca_pada ? 'bg-white' : 'bg-desa-50/70'}`}
               >
                 <span className="flex items-start gap-2">
-                  {!item.read_at && <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${item.type === 'new_emergency' ? 'bg-rose-600' : 'bg-desa-600'}`} />}
+                  {!item.dibaca_pada && <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${item.tipe === 'new_emergency' ? 'bg-rose-600' : 'bg-desa-600'}`} />}
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold">{getNotificationTitle(item)}</span>
-                    <span className="block text-xs text-slate-600 mt-0.5 break-words">{item.message}</span>
-                    <time className="block text-[11px] text-slate-400 mt-1">{formatDate(item.created_at, true)}</time>
+                    <span className="block text-xs text-slate-600 mt-0.5 break-words">{item.pesan}</span>
+                    <time className="block text-[11px] text-slate-400 mt-1">{formatDate(item.dibuat_pada, true)}</time>
                   </span>
                 </span>
               </button>

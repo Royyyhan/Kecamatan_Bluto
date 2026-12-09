@@ -25,7 +25,7 @@ function generateStoredFilename(originalName) {
 
 async function upsertUploadedFile({
   storageKey,
-  visibility = 'public',
+  visibilitas = 'publik',
   folder,
   originalName,
   mimeType,
@@ -34,19 +34,19 @@ async function upsertUploadedFile({
 }) {
   const resolvedMime = mimeType || inferMimeType(originalName || storageKey);
   await pool.execute(
-    `INSERT INTO uploaded_files
-      (storage_key, visibility, folder, original_name, mime_type, file_size, file_data, created_by)
+    `INSERT INTO file_unggahan
+      (kunci_penyimpanan, visibilitas, folder, nama_asli, tipe_mime, ukuran_file, data_file, dibuat_oleh)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE
-       visibility = VALUES(visibility),
+       visibilitas = VALUES(visibilitas),
        folder = VALUES(folder),
-       original_name = VALUES(original_name),
-       mime_type = VALUES(mime_type),
-       file_size = VALUES(file_size),
-       file_data = VALUES(file_data)`,
+       nama_asli = VALUES(nama_asli),
+       tipe_mime = VALUES(tipe_mime),
+       ukuran_file = VALUES(ukuran_file),
+       data_file = VALUES(data_file)`,
     [
       storageKey,
-      visibility,
+      visibilitas,
       folder,
       originalName || path.basename(storageKey),
       resolvedMime,
@@ -64,7 +64,7 @@ async function savePublicUploadToDb(file, folder, userId = null) {
   const storageKey = `/uploads/public/${folder}/${filename}`;
   await upsertUploadedFile({
     storageKey,
-    visibility: 'public',
+    visibilitas: 'publik',
     folder,
     originalName: file.originalname || filename,
     mimeType: file.mimetype || inferMimeType(file.originalname || filename),
@@ -80,7 +80,7 @@ async function savePrivateUploadToDb(file, folder, userId = null) {
   const storageKey = `${folder}/${filename}`;
   await upsertUploadedFile({
     storageKey,
-    visibility: 'private',
+    visibilitas: 'privat',
     folder,
     originalName: file.originalname || filename,
     mimeType: file.mimetype || inferMimeType(file.originalname || filename),
@@ -90,13 +90,13 @@ async function savePrivateUploadToDb(file, folder, userId = null) {
   return storageKey;
 }
 
-async function getUploadedFileByKey(storageKey, visibility = null) {
+async function getUploadedFileByKey(storageKey, visibilitas = null) {
   if (!storageKey) return null;
   const params = [storageKey];
-  let sql = 'SELECT id, storage_key, visibility, folder, original_name, mime_type, file_size, file_data FROM uploaded_files WHERE storage_key = ?';
-  if (visibility) {
-    sql += ' AND visibility = ?';
-    params.push(visibility);
+  let sql = 'SELECT id, kunci_penyimpanan, visibilitas, folder, nama_asli, tipe_mime, ukuran_file, data_file FROM file_unggahan WHERE kunci_penyimpanan = ?';
+  if (visibilitas) {
+    sql += ' AND visibilitas = ?';
+    params.push(visibilitas);
   }
   sql += ' LIMIT 1';
   const [rows] = await pool.execute(sql, params);

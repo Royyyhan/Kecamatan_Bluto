@@ -29,7 +29,7 @@ export default function AdminPostsPage({ defaultCategory = 'berita' }) {
     judul: '',
     ringkasan: '',
     konten: '',
-    video_url: '',
+    tautan_video: '',
     status: 'published',
   });
   const [gambar, setGambar] = useState(null);
@@ -74,7 +74,7 @@ export default function AdminPostsPage({ defaultCategory = 'berita' }) {
       judul: '',
       ringkasan: '',
       konten: '',
-      video_url: '',
+      tautan_video: '',
       status: 'published',
     });
     setGambar(null);
@@ -89,7 +89,7 @@ export default function AdminPostsPage({ defaultCategory = 'berita' }) {
       judul: post.judul,
       ringkasan: post.ringkasan,
       konten: post.konten,
-      video_url: post.video_url || '',
+      tautan_video: post.tautan_video || '',
       status: post.status,
     });
     setGambar(null);
@@ -106,7 +106,7 @@ export default function AdminPostsPage({ defaultCategory = 'berita' }) {
       fd.append('judul', form.judul);
       fd.append('ringkasan', form.ringkasan);
       fd.append('konten', form.konten);
-      if (form.video_url) fd.append('video_url', form.video_url);
+      if (form.tautan_video) fd.append('tautan_video', form.tautan_video);
       fd.append('status', form.status);
       if (gambar) fd.append('gambar', gambar);
 
@@ -254,7 +254,7 @@ export default function AdminPostsPage({ defaultCategory = 'berita' }) {
                           {p.kategori} {p.sub_kategori ? `(${p.sub_kategori})` : ''}
                         </td>
                         <td className="px-4 py-3"><StatusBadge status={p.status} /></td>
-                        <td className="px-4 py-3 text-xs text-slate-500">{formatDate(p.published_at || p.created_at)}</td>
+                        <td className="px-4 py-3 text-xs text-slate-500">{formatDate(p.diterbitkan_pada || p.dibuat_pada)}</td>
                         <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
                           <button
                             type="button"
@@ -384,8 +384,8 @@ export default function AdminPostsPage({ defaultCategory = 'berita' }) {
                 id="ap-video"
                 type="url"
                 placeholder="https://www.youtube.com/embed/..."
-                value={form.video_url}
-                onChange={(e) => setForm((p) => ({ ...p, video_url: e.target.value }))}
+                value={form.tautan_video}
+                onChange={(e) => setForm((p) => ({ ...p, tautan_video: e.target.value }))}
                 className="w-full rounded-xl border border-slate-300 px-3 py-2"
               />
             </div>

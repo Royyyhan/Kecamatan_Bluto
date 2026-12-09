@@ -179,7 +179,7 @@ export default function AdminPengaduanPage() {
                           <span className="block font-medium text-slate-900">{r.pelapor_nama}</span>
                           <span className="block text-xs text-slate-500 font-mono">{r.pelapor_nik}</span>
                         </td>
-                        <td className="px-4 py-3 text-xs text-slate-500">{formatDate(r.created_at, true)}</td>
+                        <td className="px-4 py-3 text-xs text-slate-500">{formatDate(r.dibuat_pada, true)}</td>
                         <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
                         <td className="px-4 py-3 text-right">
                           <button

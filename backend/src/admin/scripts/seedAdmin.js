@@ -36,16 +36,16 @@ async function run() {
 
     const passwordHash = await bcrypt.hash(password, 10);
 
-    const [existing] = await pool.execute('SELECT id FROM users WHERE nik = ? LIMIT 1', [nik]);
+    const [existing] = await pool.execute('SELECT id FROM pengguna WHERE nik = ? LIMIT 1', [nik]);
     if (existing.length > 0) {
       await pool.execute(
-        `UPDATE users SET nama = ?, no_hp = ?, alamat = ?, password_hash = ?, role = 'admin', status = 'active' WHERE id = ?`,
+        `UPDATE pengguna SET nama = ?, no_hp = ?, alamat = ?, kata_sandi_hash = ?, peran = 'admin', status = 'active' WHERE id = ?`,
         [nama, noHp || '081200000000', alamat || 'Kantor Balai DesaDigital', passwordHash, existing[0].id]
       );
       console.log(`[SeedAdmin] Akun admin dengan NIK tersebut diperbarui (ID: ${existing[0].id}).`);
     } else {
       const [result] = await pool.execute(
-        `INSERT INTO users (nik, nama, no_hp, password_hash, role, alamat, status)
+        `INSERT INTO pengguna (nik, nama, no_hp, kata_sandi_hash, peran, alamat, status)
          VALUES (?, ?, ?, ?, 'admin', ?, 'active')`,
         [nik, nama, noHp || '081200000000', passwordHash, alamat || 'Kantor Balai DesaDigital']
       );

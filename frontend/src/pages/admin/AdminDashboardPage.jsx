@@ -188,7 +188,7 @@ export default function AdminDashboardPage() {
                       <p className="text-sm font-semibold text-slate-800">{log.deskripsi}</p>
                       <p className="text-xs text-slate-500">{log.actor_nama || 'Akun aparatur'} · {log.aktivitas}</p>
                     </div>
-                    <time className="text-xs text-slate-500 shrink-0">{formatDate(log.created_at, true)}</time>
+                    <time className="text-xs text-slate-500 shrink-0">{formatDate(log.dibuat_pada, true)}</time>
                   </li>
                 ))}
               </ol>

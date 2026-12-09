@@ -12,7 +12,7 @@ async function listUserEmergency(req, res, next) {
     const { page, limit, offset } = parsePagination(req.query);
     const status = (req.query.status || '').trim();
 
-    const conditions = ['er.user_id = ?'];
+    const conditions = ['er.id_pengguna = ?'];
     const params = [req.user.id];
     if (status) {
       conditions.push('er.status = ?');
@@ -21,17 +21,17 @@ async function listUserEmergency(req, res, next) {
 
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
     const [countRows] = await pool.execute(
-      `SELECT COUNT(*) AS total FROM emergency_reports er ${whereClause}`,
+      `SELECT COUNT(*) AS total FROM laporan_darurat er ${whereClause}`,
       params
     );
     const total = countRows[0].total;
 
     const [rows] = await pool.query(
       `SELECT er.*, proc.nama AS processed_by_nama
-       FROM emergency_reports er
-       LEFT JOIN users proc ON proc.id = er.processed_by
+       FROM laporan_darurat er
+       LEFT JOIN pengguna proc ON proc.id = er.diproses_oleh
        ${whereClause}
-       ORDER BY er.created_at DESC
+       ORDER BY er.dibuat_pada DESC
        LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
@@ -52,12 +52,12 @@ async function createEmergency(req, res, next) {
     const fotoPath = req.file ? await savePrivateUploadToDb(req.file, 'emergency', req.user.id) : null;
 
     const [result] = await pool.execute(
-      `INSERT INTO emergency_reports (user_id, jenis_kejadian, judul, lokasi, deskripsi, foto, status)
+      `INSERT INTO laporan_darurat (id_pengguna, jenis_kejadian, judul, lokasi, deskripsi, foto, status)
        VALUES (?, ?, ?, ?, ?, ?, 'Baru')`,
       [req.user.id, parsed.jenis_kejadian, parsed.judul, parsed.lokasi, parsed.deskripsi, fotoPath]
     );
 
-    const [rows] = await pool.execute('SELECT * FROM emergency_reports WHERE id = ? LIMIT 1', [result.insertId]);
+    const [rows] = await pool.execute('SELECT * FROM laporan_darurat WHERE id = ? LIMIT 1', [result.insertId]);
 
     await notifyAdmins({
       type: 'new_emergency',
@@ -84,9 +84,9 @@ async function getEmergencyDetail(req, res, next) {
     const [rows] = await pool.execute(
       `SELECT er.*, u.nama AS pelapor_nama, u.nik AS pelapor_nik, u.no_hp AS pelapor_no_hp,
               proc.nama AS processed_by_nama
-       FROM emergency_reports er
-       JOIN users u ON u.id = er.user_id
-       LEFT JOIN users proc ON proc.id = er.processed_by
+       FROM laporan_darurat er
+       JOIN pengguna u ON u.id = er.id_pengguna
+       LEFT JOIN pengguna proc ON proc.id = er.diproses_oleh
        WHERE er.id = ? LIMIT 1`,
       [id]
     );
@@ -94,7 +94,7 @@ async function getEmergencyDetail(req, res, next) {
       return errorResponse(res, { statusCode: 404, message: 'Laporan emergency tidak ditemukan.' });
     }
     const item = rows[0];
-    if (req.user.role !== 'admin' && item.user_id !== req.user.id) {
+    if (req.user.role !== 'admin' && item.id_pengguna !== req.user.id) {
       return errorResponse(res, { statusCode: 403, message: 'Anda tidak berhak mengakses laporan ini.' });
     }
 
@@ -107,16 +107,16 @@ async function getEmergencyDetail(req, res, next) {
 async function getEmergencyFoto(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const [rows] = await pool.execute('SELECT user_id, foto FROM emergency_reports WHERE id = ? LIMIT 1', [id]);
+    const [rows] = await pool.execute('SELECT id_pengguna, foto FROM laporan_darurat WHERE id = ? LIMIT 1', [id]);
     if (rows.length === 0) {
       return errorResponse(res, { statusCode: 404, message: 'Laporan tidak ditemukan.' });
     }
-    if (req.user.role !== 'admin' && rows[0].user_id !== req.user.id) {
+    if (req.user.role !== 'admin' && rows[0].id_pengguna !== req.user.id) {
       return errorResponse(res, { statusCode: 403, message: 'Akses ditolak.' });
     }
-    const dbFile = await getUploadedFileByKey(rows[0].foto, 'private');
+    const dbFile = await getUploadedFileByKey(rows[0].foto, 'privat');
     if (dbFile) {
-      return res.type(dbFile.mime_type || 'application/octet-stream').send(dbFile.file_data);
+      return res.type(dbFile.tipe_mime || 'application/octet-stream').send(dbFile.data_file);
     }
     const fullPath = resolvePrivateFile(rows[0].foto);
     if (!fullPath || !fs.existsSync(fullPath)) {
@@ -149,7 +149,7 @@ async function adminListEmergency(req, res, next) {
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const [countRows] = await pool.execute(
-      `SELECT COUNT(*) AS total FROM emergency_reports er JOIN users u ON u.id = er.user_id ${whereClause}`,
+      `SELECT COUNT(*) AS total FROM laporan_darurat er JOIN pengguna u ON u.id = er.id_pengguna ${whereClause}`,
       params
     );
     const total = countRows[0].total;
@@ -157,11 +157,11 @@ async function adminListEmergency(req, res, next) {
     const [rows] = await pool.query(
       `SELECT er.*, u.nama AS pelapor_nama, u.nik AS pelapor_nik, u.no_hp AS pelapor_no_hp,
               proc.nama AS processed_by_nama
-       FROM emergency_reports er
-       JOIN users u ON u.id = er.user_id
-       LEFT JOIN users proc ON proc.id = er.processed_by
+       FROM laporan_darurat er
+       JOIN pengguna u ON u.id = er.id_pengguna
+       LEFT JOIN pengguna proc ON proc.id = er.diproses_oleh
        ${whereClause}
-       ORDER BY er.created_at DESC
+       ORDER BY er.dibuat_pada DESC
        LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
@@ -181,27 +181,27 @@ async function adminUpdateEmergencyStatus(req, res, next) {
     const id = Number(req.params.id);
     const parsed = emergencyStatusSchema.parse(req.body);
 
-    const [existing] = await pool.execute('SELECT id, user_id, judul, status FROM emergency_reports WHERE id = ? LIMIT 1', [id]);
+    const [existing] = await pool.execute('SELECT id, id_pengguna, judul, status FROM laporan_darurat WHERE id = ? LIMIT 1', [id]);
     if (existing.length === 0) {
       return errorResponse(res, { statusCode: 404, message: 'Laporan emergency tidak ditemukan.' });
     }
 
     await pool.execute(
-      `UPDATE emergency_reports SET status = ?, catatan_admin = ?, processed_by = ? WHERE id = ?`,
+      `UPDATE laporan_darurat SET status = ?, catatan_admin = ?, diproses_oleh = ? WHERE id = ?`,
       [parsed.status, parsed.catatan_admin || null, req.user.id, id]
     );
 
     await recordAuditLog({
       userId: req.user.id,
       aktivitas: 'UPDATE_EMERGENCY_STATUS',
-      tabelTerkait: 'emergency_reports',
+      tabelTerkait: 'laporan_darurat',
       recordId: id,
       deskripsi: `Admin memperbarui status emergency "${existing[0].judul}" menjadi ${parsed.status}.`,
     });
 
     if (parsed.status === 'Selesai' && existing[0].status !== 'Selesai') {
       await notifyUser({
-        userId: existing[0].user_id,
+        userId: existing[0].id_pengguna,
         type: 'emergency_completed',
         title: 'Laporan Emergensi selesai ditindaklanjuti',
         message: `Laporan "${existing[0].judul}" telah selesai ditindaklanjuti aparat desa.`,
@@ -211,7 +211,7 @@ async function adminUpdateEmergencyStatus(req, res, next) {
       });
     }
 
-    const [updated] = await pool.execute('SELECT * FROM emergency_reports WHERE id = ? LIMIT 1', [id]);
+    const [updated] = await pool.execute('SELECT * FROM laporan_darurat WHERE id = ? LIMIT 1', [id]);
     return successResponse(res, {
       message: 'Status laporan emergency berhasil diperbarui.',
       data: updated[0],

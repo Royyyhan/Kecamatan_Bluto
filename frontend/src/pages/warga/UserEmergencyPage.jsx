@@ -144,7 +144,7 @@ export default function UserEmergencyPage() {
                 </div>
                 <h2 className="font-bold text-slate-900 mt-1.5">{item.judul}</h2>
                 <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" /> {item.lokasi} &bull; {formatDate(item.created_at, true)}
+                  <MapPin className="w-3.5 h-3.5 text-slate-400" /> {item.lokasi} &bull; {formatDate(item.dibuat_pada, true)}
                 </p>
                 {item.catatan_admin && (
                   <p className="text-xs text-desa-900 bg-desa-50 border border-desa-200 rounded-lg px-3 py-1.5 mt-2">
@@ -264,7 +264,7 @@ export default function UserEmergencyPage() {
               <StatusBadge status={detailItem.status} />
             </div>
             <p className="text-slate-500 text-xs">
-              Lokasi: <strong className="text-slate-800">{detailItem.lokasi}</strong> &bull; {formatDate(detailItem.created_at, true)}
+              Lokasi: <strong className="text-slate-800">{detailItem.lokasi}</strong> &bull; {formatDate(detailItem.dibuat_pada, true)}
             </p>
             <p className="text-slate-700 whitespace-pre-line">{detailItem.deskripsi}</p>
             {detailItem.foto && (

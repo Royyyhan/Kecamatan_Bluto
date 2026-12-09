@@ -14,8 +14,8 @@ function normalize(values) {
 async function notifyAdmins({ type, title, message, link, entityType = null, entityId = null }) {
   try {
     await pool.execute(
-      `INSERT INTO notifications (user_id, type, title, message, link, entity_type, entity_id)
-       SELECT id, ?, ?, ?, ?, ?, ? FROM users WHERE role = 'admin' AND status = 'active'`,
+      `INSERT INTO notifikasi (id_pengguna, tipe, judul, pesan, tautan, tipe_entitas, id_entitas)
+       SELECT id, ?, ?, ?, ?, ?, ? FROM pengguna WHERE peran = 'admin' AND status = 'active'`,
       normalize({ type, title, message, link, entityType, entityId })
     );
   } catch (err) {
@@ -26,7 +26,7 @@ async function notifyAdmins({ type, title, message, link, entityType = null, ent
 async function notifyUser({ userId, type, title, message, link, entityType = null, entityId = null }) {
   try {
     await pool.execute(
-      `INSERT INTO notifications (user_id, type, title, message, link, entity_type, entity_id)
+      `INSERT INTO notifikasi (id_pengguna, tipe, judul, pesan, tautan, tipe_entitas, id_entitas)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [userId, ...normalize({ type, title, message, link, entityType, entityId })]
     );

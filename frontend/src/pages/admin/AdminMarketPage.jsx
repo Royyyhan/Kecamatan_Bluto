@@ -22,7 +22,7 @@ export default function AdminMarketPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [form, setForm] = useState({ category_id: '', nama_produk: '', deskripsi: '', harga: '', kontak_penjual: '' });
+  const [form, setForm] = useState({ id_kategori: '', nama_produk: '', deskripsi: '', harga: '', kontak_penjual: '' });
   const [foto, setFoto] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -34,7 +34,7 @@ export default function AdminMarketPage() {
     setLoading(true);
     const params = new URLSearchParams({ page: String(p), limit: '10' });
     if (st) params.set('status', st);
-    if (cat) params.set('category_id', cat);
+    if (cat) params.set('id_kategori', cat);
     if (q.trim()) params.set('search', q.trim());
 
     api
@@ -53,7 +53,7 @@ export default function AdminMarketPage() {
   const openCreate = () => {
     setEditing(null);
     setForm({
-      category_id: categories[0] ? String(categories[0].id) : '',
+      id_kategori: categories[0] ? String(categories[0].id) : '',
       nama_produk: '',
       deskripsi: '',
       harga: '',
@@ -66,7 +66,7 @@ export default function AdminMarketPage() {
   const openEdit = (prod) => {
     setEditing(prod);
     setForm({
-      category_id: String(prod.category_id),
+      id_kategori: String(prod.id_kategori),
       nama_produk: prod.nama_produk,
       deskripsi: prod.deskripsi,
       harga: String(prod.harga),
@@ -81,7 +81,7 @@ export default function AdminMarketPage() {
     setSaving(true);
     try {
       const fd = new FormData();
-      fd.append('category_id', form.category_id);
+      fd.append('id_kategori', form.id_kategori);
       fd.append('nama_produk', form.nama_produk);
       fd.append('deskripsi', form.deskripsi);
       fd.append('harga', form.harga);
@@ -288,8 +288,8 @@ export default function AdminMarketPage() {
             <label htmlFor="am-cat" className="block font-semibold text-slate-800 mb-1">Kategori</label>
             <select
               id="am-cat"
-              value={form.category_id}
-              onChange={(e) => setForm((p) => ({ ...p, category_id: e.target.value }))}
+              value={form.id_kategori}
+              onChange={(e) => setForm((p) => ({ ...p, id_kategori: e.target.value }))}
               className="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white"
             >
               {categories.map((c) => (

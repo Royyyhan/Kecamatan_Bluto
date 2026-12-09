@@ -22,13 +22,13 @@ async function updateProfile(req, res, next) {
 
     // NIK dan role tidak pernah boleh diubah oleh warga
     await pool.execute(
-      `UPDATE users SET nama = ?, no_hp = ?, alamat = ? WHERE id = ?`,
+      `UPDATE pengguna SET nama = ?, no_hp = ?, alamat = ? WHERE id = ?`,
       [parsed.nama, parsed.no_hp, parsed.alamat, req.user.id]
     );
 
     const [rows] = await pool.execute(
-      `SELECT id, nik, nama, no_hp, role, alamat, status, foto_profil, created_at, updated_at
-       FROM users WHERE id = ? LIMIT 1`,
+      `SELECT id, nik, nama, no_hp, peran AS role, alamat, status, foto_profil, dibuat_pada, diperbarui_pada
+       FROM pengguna WHERE id = ? LIMIT 1`,
       [req.user.id]
     );
 
@@ -46,20 +46,20 @@ async function changePassword(req, res, next) {
     const parsed = changePasswordSchema.parse(req.body);
 
     const [rows] = await pool.execute(
-      'SELECT password_hash FROM users WHERE id = ? LIMIT 1',
+      'SELECT kata_sandi_hash FROM pengguna WHERE id = ? LIMIT 1',
       [req.user.id]
     );
     if (rows.length === 0) {
       return errorResponse(res, { statusCode: 404, message: 'Pengguna tidak ditemukan.' });
     }
 
-    const match = await bcrypt.compare(parsed.currentPassword, rows[0].password_hash);
+    const match = await bcrypt.compare(parsed.currentPassword, rows[0].kata_sandi_hash);
     if (!match) {
       return errorResponse(res, { statusCode: 400, message: 'Password lama tidak sesuai.' });
     }
 
     const newHash = await bcrypt.hash(parsed.newPassword, 10);
-    await pool.execute('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, req.user.id]);
+    await pool.execute('UPDATE pengguna SET kata_sandi_hash = ? WHERE id = ?', [newHash, req.user.id]);
 
     return successResponse(res, {
       message: 'Password berhasil diperbarui.',
@@ -81,7 +81,7 @@ async function listUsers(req, res, next) {
     const params = [];
 
     if (role && ['user', 'admin'].includes(role)) {
-      conditions.push('role = ?');
+      conditions.push('peran = ?');
       params.push(role);
     }
 
@@ -99,15 +99,15 @@ async function listUsers(req, res, next) {
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
     const [countRows] = await pool.execute(
-      `SELECT COUNT(*) AS total FROM users ${whereClause}`,
+      `SELECT COUNT(*) AS total FROM pengguna ${whereClause}`,
       params
     );
     const total = countRows[0].total;
 
     const [rows] = await pool.query(
-      `SELECT id, nik, nama, no_hp, role, alamat, status, created_at, updated_at
-       FROM users ${whereClause}
-       ORDER BY created_at DESC
+      `SELECT id, nik, nama, no_hp, peran AS role, alamat, status, dibuat_pada, diperbarui_pada
+       FROM pengguna ${whereClause}
+       ORDER BY dibuat_pada DESC
        LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
@@ -131,8 +131,8 @@ async function getUserDetail(req, res, next) {
   try {
     const userId = Number(req.params.id);
     const [rows] = await pool.execute(
-      `SELECT id, nik, nama, no_hp, role, alamat, status, created_at, updated_at
-       FROM users WHERE id = ? LIMIT 1`,
+      `SELECT id, nik, nama, no_hp, peran AS role, alamat, status, dibuat_pada, diperbarui_pada
+       FROM pengguna WHERE id = ? LIMIT 1`,
       [userId]
     );
     if (rows.length === 0) {
@@ -149,7 +149,7 @@ async function updateUserByAdmin(req, res, next) {
     const userId = Number(req.params.id);
     const parsed = adminUserUpdateSchema.parse(req.body);
 
-    const [existing] = await pool.execute('SELECT id, role, nama FROM users WHERE id = ? LIMIT 1', [userId]);
+    const [existing] = await pool.execute('SELECT id, peran AS role, nama FROM pengguna WHERE id = ? LIMIT 1', [userId]);
     if (existing.length === 0) {
       return errorResponse(res, { statusCode: 404, message: 'Data warga tidak ditemukan.' });
     }
@@ -158,20 +158,20 @@ async function updateUserByAdmin(req, res, next) {
     }
 
     await pool.execute(
-      `UPDATE users SET nama = ?, no_hp = ?, alamat = ?, status = COALESCE(?, status) WHERE id = ?`,
+      `UPDATE pengguna SET nama = ?, no_hp = ?, alamat = ?, status = COALESCE(?, status) WHERE id = ?`,
       [parsed.nama, parsed.no_hp, parsed.alamat, parsed.status || null, userId]
     );
 
     const [updated] = await pool.execute(
-      `SELECT id, nik, nama, no_hp, role, alamat, status, created_at, updated_at
-       FROM users WHERE id = ? LIMIT 1`,
+      `SELECT id, nik, nama, no_hp, peran AS role, alamat, status, dibuat_pada, diperbarui_pada
+       FROM pengguna WHERE id = ? LIMIT 1`,
       [userId]
     );
 
     await recordAuditLog({
       userId: req.user.id,
       aktivitas: 'UPDATE_USER',
-      tabelTerkait: 'users',
+      tabelTerkait: 'pengguna',
       recordId: userId,
       deskripsi: `Admin memperbarui data akun warga ID ${userId} (${parsed.nama}).`,
     });
@@ -194,7 +194,7 @@ async function updateUserStatus(req, res, next) {
       return errorResponse(res, { statusCode: 400, message: 'Anda tidak dapat menonaktifkan akun sendiri.' });
     }
 
-    const [existing] = await pool.execute('SELECT id, role, nama FROM users WHERE id = ? LIMIT 1', [userId]);
+    const [existing] = await pool.execute('SELECT id, peran AS role, nama FROM pengguna WHERE id = ? LIMIT 1', [userId]);
     if (existing.length === 0) {
       return errorResponse(res, { statusCode: 404, message: 'Akun warga tidak ditemukan.' });
     }
@@ -202,12 +202,12 @@ async function updateUserStatus(req, res, next) {
       return errorResponse(res, { statusCode: 403, message: 'Status akun admin tidak dapat diubah lewat manajemen warga.' });
     }
 
-    await pool.execute('UPDATE users SET status = ? WHERE id = ?', [parsed.status, userId]);
+    await pool.execute('UPDATE pengguna SET status = ? WHERE id = ?', [parsed.status, userId]);
 
     await recordAuditLog({
       userId: req.user.id,
       aktivitas: 'UPDATE_USER_STATUS',
-      tabelTerkait: 'users',
+      tabelTerkait: 'pengguna',
       recordId: userId,
       deskripsi: `Admin mengubah status akun warga ${existing[0].nama} menjadi ${parsed.status}.`,
     });

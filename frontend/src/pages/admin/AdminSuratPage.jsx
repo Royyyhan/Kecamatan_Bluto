@@ -42,7 +42,7 @@ export default function AdminSuratPage() {
     if (showLoader) setLoading(true);
     const params = new URLSearchParams({ page: String(p), limit: '10' });
     if (st) params.set('status', st);
-    if (tp) params.set('service_type_id', tp);
+    if (tp) params.set('id_jenis_layanan', tp);
     if (q.trim()) params.set('search', q.trim());
 
     api
@@ -252,7 +252,7 @@ export default function AdminSuratPage() {
                         </th>
                         <td className="px-4 py-3 text-slate-700">{r.nama_layanan}</td>
                         <td className="px-4 py-3 text-xs font-semibold text-rose-700">{r.urgensi || 'Tidak mendesak'}</td>
-                        <td className="px-4 py-3 text-xs text-slate-500">{formatDate(r.submitted_at, true)}</td>
+                        <td className="px-4 py-3 text-xs text-slate-500">{formatDate(r.diajukan_pada, true)}</td>
                         <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
                         <td className="px-4 py-3 text-xs text-slate-600">{r.processed_by_nama || '-'}</td>
                         <td className="px-4 py-3 text-right">
@@ -298,7 +298,7 @@ export default function AdminSuratPage() {
                 <p className="text-xs font-semibold text-rose-700 mt-1">Urgensi: {detail.urgensi || 'Tidak mendesak'}</p>
               </div>
               <div className="sm:col-span-2 text-xs text-slate-600">
-                Terakhir diperbarui: {formatDate(detail.updated_at, true)} oleh{' '}
+                Terakhir diperbarui: {formatDate(detail.diperbarui_pada, true)} oleh{' '}
                 <strong>{detail.processed_by_nama || 'Belum diproses'}</strong>
               </div>
             </div>
@@ -307,7 +307,7 @@ export default function AdminSuratPage() {
             <div>
               <h2 className="font-bold text-slate-900 mb-2">Data Formulir ({detail.nama_layanan})</h2>
               <div className="rounded-xl border border-slate-200 divide-y divide-slate-100">
-                {Object.entries(detail.form_data || {}).map(([k, v]) => (
+                {Object.entries(detail.data_formulir || {}).map(([k, v]) => (
                   <div key={k} className="px-4 py-2 flex flex-col sm:flex-row sm:justify-between gap-1">
                     <span className="text-xs font-semibold uppercase text-slate-500">{k.replace(/_/g, ' ')}</span>
                     <span className="font-medium text-slate-900">{String(v || '-')}</span>

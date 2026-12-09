@@ -7,7 +7,7 @@ const { savePublicUploadToDb } = require('../utils/fileStorage');
 
 async function getPublicProfilDesa(_req, res, next) {
   try {
-    const [rows] = await pool.execute('SELECT * FROM village_profile ORDER BY id ASC LIMIT 1');
+    const [rows] = await pool.execute('SELECT * FROM profil_desa ORDER BY id ASC LIMIT 1');
     const profile = rows[0] || null;
     if (profile) {
       profile.perangkat_desa = safeJsonParse(profile.perangkat_desa, []);
@@ -15,7 +15,7 @@ async function getPublicProfilDesa(_req, res, next) {
 
     const [gallery] = await pool.execute(
       `SELECT id, judul, kategori, gambar, deskripsi, tanggal
-       FROM gallery_items WHERE status = 'published' ORDER BY tanggal DESC, id DESC LIMIT 12`
+       FROM galeri_desa WHERE status = 'published' ORDER BY tanggal DESC, id DESC LIMIT 12`
     );
 
     return successResponse(res, {
@@ -33,7 +33,7 @@ async function getPublicProfilDesa(_req, res, next) {
 async function adminUpdateProfilDesa(req, res, next) {
   try {
     const parsed = profilDesaSchema.parse(req.body);
-    const [existingRows] = await pool.execute('SELECT * FROM village_profile ORDER BY id ASC LIMIT 1');
+    const [existingRows] = await pool.execute('SELECT * FROM profil_desa ORDER BY id ASC LIMIT 1');
 
     const perangkatJson = parsed.perangkat_desa
       ? JSON.stringify(
@@ -56,7 +56,7 @@ async function adminUpdateProfilDesa(req, res, next) {
 
     if (existingRows.length === 0) {
       await pool.execute(
-        `INSERT INTO village_profile
+        `INSERT INTO profil_desa
          (nama_desa, kecamatan, kabupaten, provinsi, kode_pos, tagline, deskripsi, sejarah, visi, misi, kondisi_geografis, sambutan_kepala_desa, nama_kepala_desa, perangkat_desa, alamat, telepon, email, jam_pelayanan, logo, banner)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
@@ -84,7 +84,7 @@ async function adminUpdateProfilDesa(req, res, next) {
       );
     } else {
       await pool.execute(
-        `UPDATE village_profile
+        `UPDATE profil_desa
          SET nama_desa = ?, kecamatan = ?, kabupaten = ?, provinsi = ?, kode_pos = ?,
              tagline = ?, deskripsi = ?, sejarah = ?, visi = ?, misi = ?,
              kondisi_geografis = ?, sambutan_kepala_desa = ?, nama_kepala_desa = ?,
@@ -120,12 +120,12 @@ async function adminUpdateProfilDesa(req, res, next) {
     await recordAuditLog({
       userId: req.user.id,
       aktivitas: 'UPDATE_VILLAGE_PROFILE',
-      tabelTerkait: 'village_profile',
+      tabelTerkait: 'profil_desa',
       recordId: existingRows[0]?.id || 1,
       deskripsi: `Admin memperbarui profil dan pengaturan desa (${parsed.nama_desa}).`,
     });
 
-    const [updatedRows] = await pool.execute('SELECT * FROM village_profile ORDER BY id ASC LIMIT 1');
+    const [updatedRows] = await pool.execute('SELECT * FROM profil_desa ORDER BY id ASC LIMIT 1');
     const updated = updatedRows[0];
     updated.perangkat_desa = safeJsonParse(updated.perangkat_desa, []);
 
@@ -141,7 +141,7 @@ async function adminUpdateProfilDesa(req, res, next) {
 async function listGallery(_req, res, next) {
   try {
     const [rows] = await pool.execute(
-      `SELECT * FROM gallery_items WHERE status = 'published' ORDER BY tanggal DESC, id DESC`
+      `SELECT * FROM galeri_desa WHERE status = 'published' ORDER BY tanggal DESC, id DESC`
     );
     return successResponse(res, { message: 'Galeri desa berhasil diambil.', data: rows });
   } catch (err) {
@@ -160,11 +160,11 @@ async function adminCreateGallery(req, res, next) {
     }
     const gambar = await savePublicUploadToDb(req.file, 'gallery', req.user.id);
     const [result] = await pool.execute(
-      `INSERT INTO gallery_items (judul, kategori, gambar, deskripsi, tanggal, status, created_by)
+      `INSERT INTO galeri_desa (judul, kategori, gambar, deskripsi, tanggal, status, dibuat_oleh)
        VALUES (?, ?, ?, ?, ?, 'published', ?)`,
       [judul.trim(), kategori.trim(), gambar, deskripsi.trim(), tanggal || new Date(), req.user.id]
     );
-    const [rows] = await pool.execute('SELECT * FROM gallery_items WHERE id = ? LIMIT 1', [result.insertId]);
+    const [rows] = await pool.execute('SELECT * FROM galeri_desa WHERE id = ? LIMIT 1', [result.insertId]);
     return successResponse(res, { statusCode: 201, message: 'Foto galeri berhasil ditambahkan.', data: rows[0] });
   } catch (err) {
     next(err);
@@ -174,11 +174,11 @@ async function adminCreateGallery(req, res, next) {
 async function adminDeleteGallery(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const [rows] = await pool.execute('SELECT id FROM gallery_items WHERE id = ? LIMIT 1', [id]);
+    const [rows] = await pool.execute('SELECT id FROM galeri_desa WHERE id = ? LIMIT 1', [id]);
     if (rows.length === 0) {
       return errorResponse(res, { statusCode: 404, message: 'Item galeri tidak ditemukan.' });
     }
-    await pool.execute('DELETE FROM gallery_items WHERE id = ?', [id]);
+    await pool.execute('DELETE FROM galeri_desa WHERE id = ?', [id]);
     return successResponse(res, { message: 'Item galeri berhasil dihapus.', data: null });
   } catch (err) {
     next(err);

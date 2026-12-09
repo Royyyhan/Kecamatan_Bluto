@@ -181,7 +181,7 @@ export default function AdminEmergencyPage() {
                           <span className="block text-xs text-slate-500">{r.pelapor_no_hp}</span>
                         </td>
                         <td className="px-4 py-3 text-slate-600 text-xs max-w-xs">{r.lokasi}</td>
-                        <td className="px-4 py-3 text-xs text-slate-500">{formatDate(r.created_at, true)}</td>
+                        <td className="px-4 py-3 text-xs text-slate-500">{formatDate(r.dibuat_pada, true)}</td>
                         <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
                         <td className="px-4 py-3 text-right">
                           <button

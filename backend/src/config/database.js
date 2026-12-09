@@ -30,30 +30,30 @@ async function testDatabaseConnection() {
 
 async function ensureNotificationsTable() {
   await pool.execute(`
-    CREATE TABLE IF NOT EXISTS notifications (
+    CREATE TABLE IF NOT EXISTS notifikasi (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-      user_id BIGINT UNSIGNED NOT NULL,
-      type VARCHAR(40) NOT NULL,
-      title VARCHAR(150) NOT NULL,
-      message VARCHAR(500) NOT NULL,
-      link VARCHAR(255) NOT NULL,
-      entity_type VARCHAR(40) NULL,
-      entity_id BIGINT UNSIGNED NULL,
-      read_at TIMESTAMP NULL DEFAULT NULL,
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      id_pengguna BIGINT UNSIGNED NOT NULL,
+      tipe VARCHAR(40) NOT NULL,
+      judul VARCHAR(150) NOT NULL,
+      pesan VARCHAR(500) NOT NULL,
+      tautan VARCHAR(255) NOT NULL,
+      tipe_entitas VARCHAR(40) NULL,
+      id_entitas BIGINT UNSIGNED NULL,
+      dibaca_pada TIMESTAMP NULL DEFAULT NULL,
+      dibuat_pada TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (id),
-      KEY idx_notifications_user_read_created (user_id, read_at, created_at),
-      CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users (id)
+      KEY idx_notifications_user_read_created (id_pengguna, dibaca_pada, dibuat_pada),
+      CONSTRAINT fk_notifications_user FOREIGN KEY (id_pengguna) REFERENCES pengguna (id)
         ON DELETE CASCADE ON UPDATE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
 }
 
 async function ensureSuratUrgencyColumn() {
-  const [columns] = await pool.execute("SHOW COLUMNS FROM surat_applications LIKE 'urgensi'");
+  const [columns] = await pool.execute("SHOW COLUMNS FROM pengajuan_surat LIKE 'urgensi'");
   if (columns.length === 0) {
     await pool.execute(
-      "ALTER TABLE surat_applications ADD COLUMN urgensi VARCHAR(30) NOT NULL DEFAULT 'Tidak mendesak' AFTER status"
+      "ALTER TABLE pengajuan_surat ADD COLUMN urgensi VARCHAR(30) NOT NULL DEFAULT 'Tidak mendesak' AFTER status"
     );
   }
 }
@@ -65,18 +65,18 @@ async function ensureOfficialSuratTemplates() {
     'SK-KELAHIRAN', 'SK-PINDAH-KELUAR', 'SP-SKCK', 'SP-IZIN-TERLAMBAT', 'SP-IZIN-KERAMAIAN', 'SP-KTP', 'SURAT-PERNIKAHAN',
   ];
   await pool.execute(
-    `UPDATE service_types SET is_active = 0 WHERE kode_layanan IN (${legacyCodes.map(() => '?').join(',')})`,
+    `UPDATE jenis_layanan SET aktif = 0 WHERE kode_layanan IN (${legacyCodes.map(() => '?').join(',')})`,
     legacyCodes
   );
 
   for (const template of suratTemplateCatalog) {
     await pool.execute(
-      `INSERT INTO service_types
-        (kode_layanan, nama_layanan, kategori, deskripsi, persyaratan, form_schema, estimasi_waktu, is_active)
+      `INSERT INTO jenis_layanan
+        (kode_layanan, nama_layanan, kategori, deskripsi, persyaratan, skema_formulir, estimasi_waktu, aktif)
        VALUES (?, ?, ?, ?, ?, ?, '1-3 Hari Kerja', 1)
        ON DUPLICATE KEY UPDATE
          nama_layanan = VALUES(nama_layanan), kategori = VALUES(kategori), deskripsi = VALUES(deskripsi),
-         persyaratan = VALUES(persyaratan), form_schema = VALUES(form_schema), is_active = 1`,
+         persyaratan = VALUES(persyaratan), skema_formulir = VALUES(skema_formulir), aktif = 1`,
       [template.code, template.name, template.category, template.description,
         JSON.stringify(template.requirements), JSON.stringify(template.fields)]
     );
@@ -85,27 +85,27 @@ async function ensureOfficialSuratTemplates() {
 
 async function ensureSuratDocumentBlobsTable() {
   await pool.execute(`
-    CREATE TABLE IF NOT EXISTS surat_application_documents (
+    CREATE TABLE IF NOT EXISTS dokumen_pengajuan_surat (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-      application_id BIGINT UNSIGNED NOT NULL,
-      original_name VARCHAR(255) NOT NULL,
-      mime_type VARCHAR(120) NOT NULL DEFAULT 'application/pdf',
-      file_size BIGINT UNSIGNED NOT NULL,
-      file_data LONGBLOB NOT NULL,
-      is_draft TINYINT(1) NOT NULL DEFAULT 0,
-      created_by BIGINT UNSIGNED NULL,
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      id_pengajuan BIGINT UNSIGNED NOT NULL,
+      nama_asli VARCHAR(255) NOT NULL,
+      tipe_mime VARCHAR(120) NOT NULL DEFAULT 'application/pdf',
+      ukuran_file BIGINT UNSIGNED NOT NULL,
+      data_file LONGBLOB NOT NULL,
+      adalah_draf TINYINT(1) NOT NULL DEFAULT 0,
+      dibuat_oleh BIGINT UNSIGNED NULL,
+      dibuat_pada TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (id),
-      KEY idx_surat_document_application (application_id),
-      CONSTRAINT fk_surat_document_application FOREIGN KEY (application_id)
-        REFERENCES surat_applications (id) ON DELETE CASCADE ON UPDATE CASCADE
+      KEY idx_surat_document_application (id_pengajuan),
+      CONSTRAINT fk_surat_document_application FOREIGN KEY (id_pengajuan)
+        REFERENCES pengajuan_surat (id) ON DELETE CASCADE ON UPDATE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
 }
 
 async function migrateSuratDocumentsToDatabase() {
   const [applications] = await pool.query(
-    'SELECT id, document_path FROM surat_applications WHERE document_path IS NOT NULL AND document_path <> ? ',
+    'SELECT id, daftar_dokumen FROM pengajuan_surat WHERE daftar_dokumen IS NOT NULL AND daftar_dokumen <> ? ',
     ['']
   );
   let migratedCount = 0;
@@ -113,11 +113,11 @@ async function migrateSuratDocumentsToDatabase() {
   for (const application of applications) {
     let documents;
     try {
-      documents = Array.isArray(application.document_path)
-        ? application.document_path
-        : JSON.parse(String(application.document_path));
+      documents = Array.isArray(application.daftar_dokumen)
+        ? application.daftar_dokumen
+        : JSON.parse(String(application.daftar_dokumen));
     } catch {
-      documents = [{ path: String(application.document_path) }];
+      documents = [{ path: String(application.daftar_dokumen) }];
     }
     if (!Array.isArray(documents)) documents = [];
     let changed = false;
@@ -152,8 +152,8 @@ async function migrateSuratDocumentsToDatabase() {
             : extension === '.webp' ? 'image/webp' : 'application/octet-stream';
       const originalName = document.originalName || path.basename(sourcePath);
       const [insert] = await pool.execute(
-        `INSERT INTO surat_application_documents
-          (application_id, original_name, mime_type, file_size, file_data, is_draft, created_by)
+        `INSERT INTO dokumen_pengajuan_surat
+          (id_pengajuan, nama_asli, tipe_mime, ukuran_file, data_file, adalah_draf, dibuat_oleh)
          VALUES (?, ?, ?, ?, ?, ?, NULL)`,
         [application.id, originalName, mimeType, content.length, content, document.draft ? 1 : 0]
       );
@@ -172,7 +172,7 @@ async function migrateSuratDocumentsToDatabase() {
     }
 
     if (changed) {
-      await pool.execute('UPDATE surat_applications SET document_path = ? WHERE id = ?', [JSON.stringify(updatedDocuments), application.id]);
+      await pool.execute('UPDATE pengajuan_surat SET daftar_dokumen = ? WHERE id = ?', [JSON.stringify(updatedDocuments), application.id]);
       for (const sourcePath of sourceFilesToRemove) {
         await fs.promises.unlink(sourcePath).catch(() => {});
       }
@@ -184,20 +184,20 @@ async function migrateSuratDocumentsToDatabase() {
 
 async function ensureUploadedFilesTable() {
   await pool.execute(`
-    CREATE TABLE IF NOT EXISTS uploaded_files (
+    CREATE TABLE IF NOT EXISTS file_unggahan (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-      storage_key VARCHAR(255) NOT NULL,
-      visibility ENUM('public', 'private') NOT NULL DEFAULT 'public',
+      kunci_penyimpanan VARCHAR(255) NOT NULL,
+      visibilitas ENUM('publik', 'privat') NOT NULL DEFAULT 'publik',
       folder VARCHAR(60) NOT NULL,
-      original_name VARCHAR(255) NOT NULL,
-      mime_type VARCHAR(120) NOT NULL,
-      file_size BIGINT UNSIGNED NOT NULL,
-      file_data LONGBLOB NOT NULL,
-      created_by BIGINT UNSIGNED NULL,
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      nama_asli VARCHAR(255) NOT NULL,
+      tipe_mime VARCHAR(120) NOT NULL,
+      ukuran_file BIGINT UNSIGNED NOT NULL,
+      data_file LONGBLOB NOT NULL,
+      dibuat_oleh BIGINT UNSIGNED NULL,
+      dibuat_pada TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (id),
-      UNIQUE KEY uq_uploaded_files_storage_key (storage_key),
-      KEY idx_uploaded_files_visibility_folder (visibility, folder)
+      UNIQUE KEY uq_uploaded_files_storage_key (kunci_penyimpanan),
+      KEY idx_uploaded_files_visibility_folder (visibilitas, folder)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
 }
@@ -233,21 +233,21 @@ async function migrateUploadsFolderToDatabase() {
   let publicMigrated = 0;
   let leftoverPrivateMigrated = 0;
 
-  // 1. Migrasi lampiran_path di surat_applications ke surat_application_documents
+  // 1. Migrasi daftar_lampiran di pengajuan_surat ke dokumen_pengajuan_surat
   const [applications] = await pool.query(
-    'SELECT id, user_id, lampiran_path FROM surat_applications WHERE lampiran_path IS NOT NULL AND lampiran_path <> ?',
+    'SELECT id, id_pengguna, daftar_lampiran FROM pengajuan_surat WHERE daftar_lampiran IS NOT NULL AND daftar_lampiran <> ?',
     ['']
   );
 
   for (const application of applications) {
     let attachments;
     try {
-      const parsed = Array.isArray(application.lampiran_path)
-        ? application.lampiran_path
-        : JSON.parse(String(application.lampiran_path));
-      attachments = Array.isArray(parsed) ? parsed : [{ path: String(application.lampiran_path) }];
+      const parsed = Array.isArray(application.daftar_lampiran)
+        ? application.daftar_lampiran
+        : JSON.parse(String(application.daftar_lampiran));
+      attachments = Array.isArray(parsed) ? parsed : [{ path: String(application.daftar_lampiran) }];
     } catch {
-      attachments = [{ path: String(application.lampiran_path) }];
+      attachments = [{ path: String(application.daftar_lampiran) }];
     }
 
     let changed = false;
@@ -273,10 +273,10 @@ async function migrateUploadsFolderToDatabase() {
       const originalName = item.originalName || path.basename(sourcePath);
       const mimeType = item.mimeType || inferMimeFromPath(originalName);
       const [insert] = await pool.execute(
-        `INSERT INTO surat_application_documents
-          (application_id, original_name, mime_type, file_size, file_data, is_draft, created_by)
+        `INSERT INTO dokumen_pengajuan_surat
+          (id_pengajuan, nama_asli, tipe_mime, ukuran_file, data_file, adalah_draf, dibuat_oleh)
          VALUES (?, ?, ?, ?, ?, 0, ?)`,
-        [application.id, originalName, mimeType, content.length, content, application.user_id || null]
+        [application.id, originalName, mimeType, content.length, content, application.id_pengguna || null]
       );
       updatedAttachments.push({
         ...item,
@@ -294,7 +294,7 @@ async function migrateUploadsFolderToDatabase() {
 
     if (changed) {
       await pool.execute(
-        'UPDATE surat_applications SET lampiran_path = ? WHERE id = ?',
+        'UPDATE pengajuan_surat SET daftar_lampiran = ? WHERE id = ?',
         [JSON.stringify(updatedAttachments), application.id]
       );
       for (const filePath of filesToRemove) {
@@ -303,9 +303,9 @@ async function migrateUploadsFolderToDatabase() {
     }
   }
 
-  // 2. Migrasi foto emergency_reports ke uploaded_files
+  // 2. Migrasi foto laporan_darurat ke file_unggahan
   const [emergencyRows] = await pool.query(
-    'SELECT id, user_id, foto FROM emergency_reports WHERE foto IS NOT NULL AND foto <> ?',
+    'SELECT id, id_pengguna, foto FROM laporan_darurat WHERE foto IS NOT NULL AND foto <> ?',
     ['']
   );
 
@@ -318,21 +318,21 @@ async function migrateUploadsFolderToDatabase() {
     const originalName = path.basename(sourcePath);
     const mimeType = inferMimeFromPath(originalName);
     await pool.execute(
-      `INSERT INTO uploaded_files
-        (storage_key, visibility, folder, original_name, mime_type, file_size, file_data, created_by)
-       VALUES (?, 'private', 'emergency', ?, ?, ?, ?, ?)
+      `INSERT INTO file_unggahan
+        (kunci_penyimpanan, visibilitas, folder, nama_asli, tipe_mime, ukuran_file, data_file, dibuat_oleh)
+       VALUES (?, 'privat', 'emergency', ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
-         original_name = VALUES(original_name),
-         mime_type = VALUES(mime_type),
-         file_size = VALUES(file_size),
-         file_data = VALUES(file_data)`,
-      [storageKey, originalName, mimeType, content.length, content, row.user_id || null]
+         nama_asli = VALUES(nama_asli),
+         tipe_mime = VALUES(tipe_mime),
+         ukuran_file = VALUES(ukuran_file),
+         data_file = VALUES(data_file)`,
+      [storageKey, originalName, mimeType, content.length, content, row.id_pengguna || null]
     );
     await fs.promises.unlink(sourcePath).catch(() => {});
     emergencyMigrated += 1;
   }
 
-  // 3. Migrasi semua file di uploads/public ke uploaded_files
+  // 3. Migrasi semua file di uploads/public ke file_unggahan
   const publicRoot = path.join(UPLOADS_ROOT, 'public');
   const publicFiles = await listFilesRecursively(publicRoot);
   for (const fullPath of publicFiles) {
@@ -344,21 +344,21 @@ async function migrateUploadsFolderToDatabase() {
     const content = await fs.promises.readFile(fullPath);
 
     await pool.execute(
-      `INSERT INTO uploaded_files
-        (storage_key, visibility, folder, original_name, mime_type, file_size, file_data, created_by)
-       VALUES (?, 'public', ?, ?, ?, ?, ?, NULL)
+      `INSERT INTO file_unggahan
+        (kunci_penyimpanan, visibilitas, folder, nama_asli, tipe_mime, ukuran_file, data_file, dibuat_oleh)
+       VALUES (?, 'publik', ?, ?, ?, ?, ?, NULL)
        ON DUPLICATE KEY UPDATE
-         original_name = VALUES(original_name),
-         mime_type = VALUES(mime_type),
-         file_size = VALUES(file_size),
-         file_data = VALUES(file_data)`,
+         nama_asli = VALUES(nama_asli),
+         tipe_mime = VALUES(tipe_mime),
+         ukuran_file = VALUES(ukuran_file),
+         data_file = VALUES(data_file)`,
       [storageKey, folder, originalName, mimeType, content.length, content]
     );
     await fs.promises.unlink(fullPath).catch(() => {});
     publicMigrated += 1;
   }
 
-  // 4. Migrasi sisa file di uploads/private (jika ada) ke uploaded_files agar folder uploads bersih
+  // 4. Migrasi sisa file di uploads/private (jika ada) ke file_unggahan agar folder uploads bersih
   const privateRoot = path.join(UPLOADS_ROOT, 'private');
   const privateFiles = await listFilesRecursively(privateRoot);
   for (const fullPath of privateFiles) {
@@ -369,14 +369,14 @@ async function migrateUploadsFolderToDatabase() {
     const content = await fs.promises.readFile(fullPath);
 
     await pool.execute(
-      `INSERT INTO uploaded_files
-        (storage_key, visibility, folder, original_name, mime_type, file_size, file_data, created_by)
-       VALUES (?, 'private', ?, ?, ?, ?, ?, NULL)
+      `INSERT INTO file_unggahan
+        (kunci_penyimpanan, visibilitas, folder, nama_asli, tipe_mime, ukuran_file, data_file, dibuat_oleh)
+       VALUES (?, 'privat', ?, ?, ?, ?, ?, NULL)
        ON DUPLICATE KEY UPDATE
-         original_name = VALUES(original_name),
-         mime_type = VALUES(mime_type),
-         file_size = VALUES(file_size),
-         file_data = VALUES(file_data)`,
+         nama_asli = VALUES(nama_asli),
+         tipe_mime = VALUES(tipe_mime),
+         ukuran_file = VALUES(ukuran_file),
+         data_file = VALUES(data_file)`,
       [relPath, folder, originalName, mimeType, content.length, content]
     );
     await fs.promises.unlink(fullPath).catch(() => {});

@@ -115,7 +115,7 @@ export default function UserEComplainPage() {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <StatusBadge status={item.status} />
-                  <span className="text-xs text-slate-500">{formatDate(item.created_at, true)}</span>
+                  <span className="text-xs text-slate-500">{formatDate(item.dibuat_pada, true)}</span>
                 </div>
                 <h2 className="font-bold text-slate-900 mt-1.5">{item.judul}</h2>
                 <p className="text-sm text-slate-600 mt-1 line-clamp-2">{item.keterangan}</p>
@@ -186,7 +186,7 @@ export default function UserEComplainPage() {
         {detailItem && (
           <div className="space-y-4 text-sm">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500">Dikirim: {formatDate(detailItem.created_at, true)}</span>
+              <span className="text-xs text-slate-500">Dikirim: {formatDate(detailItem.dibuat_pada, true)}</span>
               <StatusBadge status={detailItem.status} />
             </div>
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-slate-700 whitespace-pre-line">

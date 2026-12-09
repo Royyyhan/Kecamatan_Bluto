@@ -9,7 +9,7 @@ async function getPublicKeuangan(req, res, next) {
     const jenis = (req.query.jenis_anggaran || '').trim();
 
     const [yearsRows] = await pool.execute(
-      `SELECT DISTINCT tahun_anggaran FROM village_finances WHERE status_publikasi = 'published' ORDER BY tahun_anggaran DESC`
+      `SELECT DISTINCT tahun_anggaran FROM keuangan_desa WHERE status_publikasi = 'published' ORDER BY tahun_anggaran DESC`
     );
     const availableYears = yearsRows.map((r) => r.tahun_anggaran);
     const selectedYear = tahun || availableYears[0] || new Date().getFullYear();
@@ -23,7 +23,7 @@ async function getPublicKeuangan(req, res, next) {
     }
 
     const [rows] = await pool.execute(
-      `SELECT * FROM village_finances
+      `SELECT * FROM keuangan_desa
        WHERE ${conditions.join(' AND ')}
        ORDER BY FIELD(jenis_anggaran, 'pendapatan', 'belanja', 'pembiayaan'), id ASC`,
       params
@@ -33,7 +33,7 @@ async function getPublicKeuangan(req, res, next) {
       `SELECT jenis_anggaran,
               COALESCE(SUM(jumlah_anggaran), 0) AS total_anggaran,
               COALESCE(SUM(jumlah_realisasi), 0) AS total_realisasi
-       FROM village_finances
+       FROM keuangan_desa
        WHERE status_publikasi = 'published' AND tahun_anggaran = ?
        GROUP BY jenis_anggaran`,
       [selectedYear]
@@ -91,13 +91,13 @@ async function adminListKeuangan(req, res, next) {
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const [countRows] = await pool.execute(
-      `SELECT COUNT(*) AS total FROM village_finances ${whereClause}`,
+      `SELECT COUNT(*) AS total FROM keuangan_desa ${whereClause}`,
       params
     );
     const total = countRows[0].total;
 
     const [rows] = await pool.query(
-      `SELECT * FROM village_finances ${whereClause}
+      `SELECT * FROM keuangan_desa ${whereClause}
        ORDER BY tahun_anggaran DESC, FIELD(jenis_anggaran, 'pendapatan', 'belanja', 'pembiayaan'), id ASC
        LIMIT ? OFFSET ?`,
       [...params, limit, offset]
@@ -117,7 +117,7 @@ async function adminCreateKeuangan(req, res, next) {
   try {
     const parsed = keuanganSchema.parse(req.body);
     const [result] = await pool.execute(
-      `INSERT INTO village_finances (tahun_anggaran, jenis_anggaran, kategori, deskripsi, jumlah_anggaran, jumlah_realisasi, status_publikasi, is_demo)
+      `INSERT INTO keuangan_desa (tahun_anggaran, jenis_anggaran, kategori, deskripsi, jumlah_anggaran, jumlah_realisasi, status_publikasi, adalah_demo)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         parsed.tahun_anggaran,
@@ -127,19 +127,19 @@ async function adminCreateKeuangan(req, res, next) {
         parsed.jumlah_anggaran,
         parsed.jumlah_realisasi,
         parsed.status_publikasi,
-        parsed.is_demo ?? 0,
+        parsed.adalah_demo ?? 0,
       ]
     );
 
     await recordAuditLog({
       userId: req.user.id,
       aktivitas: 'CREATE_KEUANGAN',
-      tabelTerkait: 'village_finances',
+      tabelTerkait: 'keuangan_desa',
       recordId: result.insertId,
       deskripsi: `Admin menambah pos anggaran ${parsed.jenis_anggaran} "${parsed.kategori}" (${parsed.tahun_anggaran}).`,
     });
 
-    const [rows] = await pool.execute('SELECT * FROM village_finances WHERE id = ? LIMIT 1', [result.insertId]);
+    const [rows] = await pool.execute('SELECT * FROM keuangan_desa WHERE id = ? LIMIT 1', [result.insertId]);
     return successResponse(res, { statusCode: 201, message: 'Data anggaran berhasil ditambahkan.', data: rows[0] });
   } catch (err) {
     next(err);
@@ -151,15 +151,15 @@ async function adminUpdateKeuangan(req, res, next) {
     const id = Number(req.params.id);
     const parsed = keuanganSchema.parse(req.body);
 
-    const [existing] = await pool.execute('SELECT id FROM village_finances WHERE id = ? LIMIT 1', [id]);
+    const [existing] = await pool.execute('SELECT id FROM keuangan_desa WHERE id = ? LIMIT 1', [id]);
     if (existing.length === 0) {
       return errorResponse(res, { statusCode: 404, message: 'Data anggaran tidak ditemukan.' });
     }
 
     await pool.execute(
-      `UPDATE village_finances
+      `UPDATE keuangan_desa
        SET tahun_anggaran = ?, jenis_anggaran = ?, kategori = ?, deskripsi = ?,
-           jumlah_anggaran = ?, jumlah_realisasi = ?, status_publikasi = ?, is_demo = COALESCE(?, is_demo)
+           jumlah_anggaran = ?, jumlah_realisasi = ?, status_publikasi = ?, adalah_demo = COALESCE(?, adalah_demo)
        WHERE id = ?`,
       [
         parsed.tahun_anggaran,
@@ -169,7 +169,7 @@ async function adminUpdateKeuangan(req, res, next) {
         parsed.jumlah_anggaran,
         parsed.jumlah_realisasi,
         parsed.status_publikasi,
-        parsed.is_demo ?? null,
+        parsed.adalah_demo ?? null,
         id,
       ]
     );
@@ -177,12 +177,12 @@ async function adminUpdateKeuangan(req, res, next) {
     await recordAuditLog({
       userId: req.user.id,
       aktivitas: 'UPDATE_KEUANGAN',
-      tabelTerkait: 'village_finances',
+      tabelTerkait: 'keuangan_desa',
       recordId: id,
       deskripsi: `Admin memperbarui pos anggaran "${parsed.kategori}" (${parsed.tahun_anggaran}).`,
     });
 
-    const [updated] = await pool.execute('SELECT * FROM village_finances WHERE id = ? LIMIT 1', [id]);
+    const [updated] = await pool.execute('SELECT * FROM keuangan_desa WHERE id = ? LIMIT 1', [id]);
     return successResponse(res, { message: 'Data anggaran berhasil diperbarui.', data: updated[0] });
   } catch (err) {
     next(err);
@@ -192,17 +192,17 @@ async function adminUpdateKeuangan(req, res, next) {
 async function adminDeleteKeuangan(req, res, next) {
   try {
     const id = Number(req.params.id);
-    const [existing] = await pool.execute('SELECT id, kategori FROM village_finances WHERE id = ? LIMIT 1', [id]);
+    const [existing] = await pool.execute('SELECT id, kategori FROM keuangan_desa WHERE id = ? LIMIT 1', [id]);
     if (existing.length === 0) {
       return errorResponse(res, { statusCode: 404, message: 'Data anggaran tidak ditemukan.' });
     }
 
-    await pool.execute('DELETE FROM village_finances WHERE id = ?', [id]);
+    await pool.execute('DELETE FROM keuangan_desa WHERE id = ?', [id]);
 
     await recordAuditLog({
       userId: req.user.id,
       aktivitas: 'DELETE_KEUANGAN',
-      tabelTerkait: 'village_finances',
+      tabelTerkait: 'keuangan_desa',
       recordId: id,
       deskripsi: `Admin menghapus pos anggaran "${existing[0].kategori}".`,
     });

@@ -31,7 +31,7 @@ async function register(req, res, next) {
     const parsed = registerSchema.parse(req.body);
 
     const [existing] = await pool.execute(
-      'SELECT id FROM users WHERE nik = ? LIMIT 1',
+      'SELECT id FROM pengguna WHERE nik = ? LIMIT 1',
       [parsed.nik]
     );
     if (existing.length > 0) {
@@ -45,14 +45,14 @@ async function register(req, res, next) {
 
     // Role selalu 'user' dan tidak dapat ditentukan dari frontend
     const [result] = await pool.execute(
-      `INSERT INTO users (nik, nama, no_hp, password_hash, role, alamat, status)
+      `INSERT INTO pengguna (nik, nama, no_hp, kata_sandi_hash, peran, alamat, status)
        VALUES (?, ?, ?, ?, 'user', ?, 'active')`,
       [parsed.nik, parsed.nama, parsed.no_hp, passwordHash, parsed.alamat]
     );
 
     const [rows] = await pool.execute(
-      `SELECT id, nik, nama, no_hp, role, alamat, status, created_at
-       FROM users WHERE id = ? LIMIT 1`,
+      `SELECT id, nik, nama, no_hp, peran AS role, alamat, status, dibuat_pada
+       FROM pengguna WHERE id = ? LIMIT 1`,
       [result.insertId]
     );
 
@@ -72,8 +72,8 @@ async function login(req, res, next) {
     const parsed = loginSchema.parse(req.body);
 
     const [rows] = await pool.execute(
-      `SELECT id, nik, nama, no_hp, password_hash, role, alamat, status, foto_profil, created_at
-       FROM users WHERE nik = ? LIMIT 1`,
+      `SELECT id, nik, nama, no_hp, kata_sandi_hash, peran AS role, alamat, status, foto_profil, dibuat_pada
+       FROM pengguna WHERE nik = ? LIMIT 1`,
       [parsed.nik]
     );
 
@@ -92,7 +92,7 @@ async function login(req, res, next) {
       });
     }
 
-    const isPasswordValid = await bcrypt.compare(parsed.password, account.password_hash);
+    const isPasswordValid = await bcrypt.compare(parsed.password, account.kata_sandi_hash);
     if (!isPasswordValid) {
       return errorResponse(res, {
         statusCode: 401,
@@ -109,7 +109,7 @@ async function login(req, res, next) {
       alamat: account.alamat,
       status: account.status,
       foto_profil: account.foto_profil,
-      created_at: account.created_at,
+      dibuat_pada: account.dibuat_pada,
     };
 
     issueAuthCookie(res, safeUser);

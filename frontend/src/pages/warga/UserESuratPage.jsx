@@ -73,7 +73,7 @@ export default function UserESuratPage() {
     setEditingSurat(null);
     setUrgensi('Tidak mendesak');
     const initial = {};
-    (svc.form_schema || []).forEach((f) => {
+    (svc.skema_formulir || []).forEach((f) => {
       initial[f.name] = '';
     });
     setFormValues(initial);
@@ -91,11 +91,11 @@ export default function UserESuratPage() {
         showToast('Pengajuan ini sudah tidak menunggu perbaikan.', 'error');
         return;
       }
-      const svc = serviceTypes.find((s) => s.id === full.service_type_id);
+      const svc = serviceTypes.find((s) => s.id === full.id_jenis_layanan);
       setEditingSurat(full);
       setUrgensi(full.urgensi || 'Tidak mendesak');
-      setSelectedService(svc || { id: full.service_type_id, nama_layanan: full.nama_layanan, persyaratan: full.persyaratan || [], form_schema: full.form_schema || [] });
-      setFormValues(full.form_data || {});
+      setSelectedService(svc || { id: full.id_jenis_layanan, nama_layanan: full.nama_layanan, persyaratan: full.persyaratan || [], skema_formulir: full.skema_formulir || [] });
+      setFormValues(full.data_formulir || {});
       setLampiranFiles([]);
       setRetainedLampiran(full.lampiran_files || []);
       setDetailSurat(null);
@@ -161,8 +161,8 @@ export default function UserESuratPage() {
     setSubmitting(true);
     try {
       const payload = new FormData();
-      payload.append('service_type_id', String(selectedService.id));
-      payload.append('form_data', JSON.stringify(formValues));
+      payload.append('id_jenis_layanan', String(selectedService.id));
+      payload.append('data_formulir', JSON.stringify(formValues));
       payload.append('urgensi', urgensi);
       lampiranFiles.forEach((file) => {
         payload.append('lampiran', file);
@@ -339,7 +339,7 @@ export default function UserESuratPage() {
           </div>
 
           <form onSubmit={handleSubmitSurat} className="space-y-4">
-            {(selectedService.form_schema || []).map((field) => (
+            {(selectedService.skema_formulir || []).map((field) => (
               <div key={field.name}>
                 <label htmlFor={`field-${field.name}`} className="block text-sm font-semibold text-slate-800 mb-1">
                   {field.label} {field.required && <span className="text-rose-600">*</span>}
@@ -488,7 +488,7 @@ export default function UserESuratPage() {
                     <h3 className="font-bold text-slate-900 mt-1.5">{app.nama_layanan}</h3>
                     <p className="text-xs text-slate-600 mt-1">Urgensi: <strong>{app.urgensi || 'Tidak mendesak'}</strong></p>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Diajukan: {formatDate(app.submitted_at, true)}
+                      Diajukan: {formatDate(app.diajukan_pada, true)}
                     </p>
                     {app.catatan_admin && (
                       <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 mt-2">
@@ -556,7 +556,7 @@ export default function UserESuratPage() {
             )}
 
             <div className="rounded-xl border border-slate-200 divide-y divide-slate-100">
-              {Object.entries(detailSurat.form_data || {}).map(([key, val]) => (
+              {Object.entries(detailSurat.data_formulir || {}).map(([key, val]) => (
                 <div key={key} className="px-4 py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1">
                   <span className="text-xs font-semibold uppercase text-slate-500">{key.replace(/_/g, ' ')}</span>
                   <span className="font-medium text-slate-900">{String(val || '-')}</span>

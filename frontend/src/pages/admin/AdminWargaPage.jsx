@@ -156,7 +156,7 @@ export default function AdminWargaPage() {
                         <td className="px-4 py-3">
                           <StatusBadge status={u.status} label={u.status === 'active' ? 'Aktif' : 'Nonaktif'} />
                         </td>
-                        <td className="px-4 py-3 text-xs text-slate-500">{formatDate(u.created_at)}</td>
+                        <td className="px-4 py-3 text-xs text-slate-500">{formatDate(u.dibuat_pada)}</td>
                         <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
                           <button
                             type="button"
