@@ -5,7 +5,7 @@ async function listNotifications(req, res, next) {
   try {
     const { limit, offset } = parsePagination({ ...req.query, limit: req.query.limit || 12 });
     const [rows] = await pool.execute(
-      `SELECT id, type, title, message, link, tipe_entitas, id_entitas, dibaca_pada, dibuat_pada
+      `SELECT id, tipe, judul, pesan, tautan, tipe_entitas, id_entitas, dibaca_pada, dibuat_pada
        FROM notifikasi WHERE id_pengguna = ? ORDER BY dibuat_pada DESC, id DESC LIMIT ? OFFSET ?`,
       [req.user.id, limit, offset]
     );
