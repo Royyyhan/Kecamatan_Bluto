@@ -44,10 +44,12 @@ function parseFileList(raw) {
           if (typeof item === 'string') {
             return { path: item, originalName: path.basename(item), size: null };
           }
-          if (item && item.path) {
+          if (item && (item.path || item.blob_id)) {
             return {
-              path: item.path,
-              originalName: item.originalName || path.basename(item.path),
+              ...item,
+              path: item.path || null,
+              blob_id: item.blob_id ? Number(item.blob_id) : null,
+              originalName: item.originalName || path.basename(item.path || 'dokumen.pdf'),
               size: item.size || null,
             };
           }
@@ -263,15 +265,20 @@ async function createSurat(req, res, next) {
       : req.file
         ? [req.file]
         : [];
-    const lampiranPath = uploadedFiles.length > 0
-      ? JSON.stringify(serializeUploadedFiles(uploadedFiles, 'surat_lampiran'))
-      : null;
 
     const [result] = await pool.execute(
       `INSERT INTO surat_applications (nomor_pengajuan, user_id, service_type_id, form_data, lampiran_path, status, urgensi)
-       VALUES (?, ?, ?, ?, ?, 'Diajukan', ?)`,
-      [nomorPengajuan, req.user.id, serviceType.id, JSON.stringify(formData), lampiranPath, parsed.urgensi]
+       VALUES (?, ?, ?, ?, NULL, 'Diajukan', ?)`,
+      [nomorPengajuan, req.user.id, serviceType.id, JSON.stringify(formData), parsed.urgensi]
     );
+
+    if (uploadedFiles.length > 0) {
+      const storedAttachments = await storeUploadedSuratDocuments(result.insertId, uploadedFiles, req.user.id, { forceFinal: true });
+      await pool.execute(
+        'UPDATE surat_applications SET lampiran_path = ? WHERE id = ?',
+        [JSON.stringify(storedAttachments), result.insertId]
+      );
+    }
 
     const [createdRows] = await pool.execute(
       `SELECT sa.*, st.nama_layanan, st.kategori AS kategori_layanan
@@ -349,7 +356,10 @@ async function updateSuratByUser(req, res, next) {
       : req.file
         ? [req.file]
         : [];
-    const combinedLampiran = [...retainedList, ...serializeUploadedFiles(uploadedFiles, 'surat_lampiran')];
+    const storedNewLampiran = uploadedFiles.length > 0
+      ? await storeUploadedSuratDocuments(id, uploadedFiles, req.user.id, { forceFinal: true })
+      : [];
+    const combinedLampiran = [...retainedList, ...storedNewLampiran];
     const newLampiran = combinedLampiran.length > 0 ? JSON.stringify(combinedLampiran) : null;
     const nextStatus = existing.status === 'Perlu Perbaikan' ? 'Diajukan' : existing.status;
 
@@ -450,15 +460,14 @@ async function adminListSurat(req, res, next) {
   }
 }
 
-async function createOfficialSuratPdf(surat) {
+async function createOfficialSuratPdf(surat, createdBy = surat.processed_by || null) {
   const templateName = SURAT_TEMPLATE_FILES[surat.kode_layanan];
   if (!templateName) throw new Error(`Template surat untuk layanan "${surat.nama_layanan}" belum tersedia.`);
 
   const templatePath = path.resolve(__dirname, '../../assets/surat-templates', templateName);
   if (!fs.existsSync(templatePath)) throw new Error(`Template surat tidak ditemukan: ${templateName}`);
 
-  const outputDir = path.resolve(__dirname, '../../uploads/private/surat_hasil');
-  await fs.promises.mkdir(outputDir, { recursive: true });
+  const outputDir = os.tmpdir();
   const resultName = `surat-${surat.id}-${Date.now()}.pdf`;
   const outputPath = path.join(outputDir, resultName);
   const payloadPath = path.join(os.tmpdir(), `surat-${surat.id}-${Date.now()}.json`);
@@ -475,15 +484,37 @@ async function createOfficialSuratPdf(surat) {
     }), 'utf8');
 
     const scriptPath = path.resolve(__dirname, '../../scripts/generateSuratPdf.ps1');
-    await execFileAsync('powershell.exe', [
-      '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptPath,
-      '-TemplatePath', templatePath, '-OutputPath', outputPath, '-PayloadPath', payloadPath,
-    ], { windowsHide: true, timeout: 90000, maxBuffer: 1024 * 1024 });
+    try {
+      await execFileAsync('powershell.exe', [
+        '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptPath,
+        '-TemplatePath', templatePath, '-OutputPath', outputPath, '-PayloadPath', payloadPath,
+      ], { windowsHide: true, timeout: 90000, maxBuffer: 1024 * 1024 });
+    } catch (execErr) {
+      const msg = String(execErr?.stderr || execErr?.message || '');
+      if (msg.includes('80070520') || msg.includes('000209FF-0000-0000-C000-000000000046')) {
+        throw new Error(
+          'Gagal membuka Microsoft Word COM (80070520: sesi logon Windows tidak aktif/kedaluwarsa). Tutup proses Node backend lama lalu jalankan ulang server backend dari terminal sesi Windows yang aktif.'
+        );
+      }
+      throw execErr;
+    }
     if (!fs.existsSync(outputPath)) throw new Error('Microsoft Word tidak menghasilkan PDF surat.');
+    const content = await fs.promises.readFile(outputPath);
+    const originalName = `Surat-${surat.id}-${surat.nomor_pengajuan}.pdf`;
+    const [insert] = await pool.execute(
+      `INSERT INTO surat_application_documents
+        (application_id, original_name, mime_type, file_size, file_data, is_draft, created_by)
+       VALUES (?, ?, 'application/pdf', ?, ?, 1, ?)`,
+      [surat.id, originalName, content.length, content, createdBy]
+    );
     return {
-      path: `surat_hasil/${resultName}`,
-      originalName: `Surat-${surat.id}-${surat.nomor_pengajuan}.pdf`,
-      size: fs.statSync(outputPath).size,
+      path: null,
+      storage: 'database',
+      blob_id: insert.insertId,
+      originalName,
+      size: content.length,
+      mimeType: 'application/pdf',
+      draft: true,
     };
   } catch (err) {
     if (fs.existsSync(outputPath)) await fs.promises.unlink(outputPath).catch(() => {});
@@ -491,6 +522,32 @@ async function createOfficialSuratPdf(surat) {
   } finally {
     if (fs.existsSync(payloadPath)) await fs.promises.unlink(payloadPath).catch(() => {});
   }
+}
+
+async function storeUploadedSuratDocuments(applicationId, files, userId, { forceFinal = false } = {}) {
+  const stored = [];
+  for (const file of files) {
+    const content = file.buffer || await fs.promises.readFile(file.path);
+    const originalName = file.originalname || file.filename || 'dokumen-surat';
+    const mimeType = file.mimetype || 'application/octet-stream';
+    const draft = forceFinal ? false : isDraftDocument({ originalName });
+    const [insert] = await pool.execute(
+      `INSERT INTO surat_application_documents
+        (application_id, original_name, mime_type, file_size, file_data, is_draft, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [applicationId, originalName, mimeType, content.length, content, draft ? 1 : 0, userId]
+    );
+    stored.push({
+      path: null,
+      storage: 'database',
+      blob_id: insert.insertId,
+      originalName,
+      size: content.length,
+      mimeType,
+      draft,
+    });
+  }
+  return stored;
 }
 
 async function generateMissingApprovedSuratPdfs() {
@@ -573,7 +630,7 @@ async function adminUpdateSuratStatus(req, res, next) {
 
     let generatedFile = null;
     if (parsed.status === 'Disetujui' && !storedDocuments.some(isDraftDocument)) {
-      generatedFile = { ...(await createOfficialSuratPdf(existingRows[0])), draft: true };
+      generatedFile = { ...(await createOfficialSuratPdf(existingRows[0], req.user.id)), draft: true };
     }
     const nextStatus = parsed.status;
     const nextDocuments = generatedFile
@@ -644,9 +701,10 @@ async function adminUpdateSuratStatus(req, res, next) {
 }
 
 async function adminUploadSuratDocument(req, res, next) {
+  let uploadedFiles = [];
   try {
     const id = Number(req.params.id);
-    const uploadedFiles = Array.isArray(req.files) && req.files.length > 0
+    uploadedFiles = Array.isArray(req.files) && req.files.length > 0
       ? req.files
       : req.file
         ? [req.file]
@@ -667,10 +725,11 @@ async function adminUploadSuratDocument(req, res, next) {
     const existingDocs = req.body.mode === 'replace'
       ? []
       : parseFileList(existingRows[0].document_path).filter((file) => !isDraftDocument(file));
-    const combinedDocs = [...existingDocs, ...serializeUploadedFiles(uploadedFiles, 'surat_hasil')];
-    if (combinedDocs.every(isDraftDocument)) {
+    if (existingDocs.length === 0 && uploadedFiles.every((file) => isDraftDocument({ originalName: file.originalname }))) {
       return errorResponse(res, { statusCode: 400, message: 'Unggah dokumen final bertanda tangan, bukan draf surat.' });
     }
+    const storedUploads = await storeUploadedSuratDocuments(id, uploadedFiles, req.user.id);
+    const combinedDocs = [...existingDocs, ...storedUploads];
     const docPath = JSON.stringify(combinedDocs);
     const nextStatus = req.body.mark_completed === 'false' ? existingRows[0].status : 'Selesai';
 
@@ -712,6 +771,8 @@ async function adminUploadSuratDocument(req, res, next) {
     });
   } catch (err) {
     next(err);
+  } finally {
+    await Promise.all(uploadedFiles.map((file) => file.path ? fs.promises.unlink(file.path).catch(() => {}) : Promise.resolve()));
   }
 }
 
@@ -745,6 +806,22 @@ async function downloadSuratFile(req, res, next) {
     const entry = fileList[fileIndex];
     if (!entry) {
       return errorResponse(res, { statusCode: 404, message: 'File dokumen tidak tersedia.' });
+    }
+
+    if (entry.storage === 'database' && entry.blob_id) {
+      const [documentRows] = await pool.execute(
+        `SELECT original_name, mime_type, file_data
+         FROM surat_application_documents WHERE id = ? AND application_id = ? LIMIT 1`,
+        [entry.blob_id, id]
+      );
+      if (!documentRows.length) {
+        return errorResponse(res, { statusCode: 404, message: 'File surat tidak ditemukan di database.' });
+      }
+      const document = documentRows[0];
+      return res
+        .type(document.mime_type || 'application/octet-stream')
+        .attachment(entry.originalName || document.original_name)
+        .send(document.file_data);
     }
 
     const fullPath = resolvePrivateFile(entry.path);

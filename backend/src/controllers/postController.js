@@ -3,7 +3,7 @@ const { postSchema } = require('../validators/schemas');
 const { successResponse, errorResponse, parsePagination } = require('../utils/apiResponse');
 const { createSlug } = require('../utils/slugify');
 const { recordAuditLog } = require('../utils/auditLogger');
-const { toPublicUploadUrl } = require('../middlewares/upload');
+const { savePublicUploadToDb } = require('../utils/fileStorage');
 
 async function ensureUniqueSlug(baseTitle, excludeId = null) {
   const base = createSlug(baseTitle) || `artikel-${Date.now()}`;
@@ -151,7 +151,7 @@ async function adminCreatePost(req, res, next) {
   try {
     const parsed = postSchema.parse(req.body);
     const slug = await ensureUniqueSlug(parsed.judul);
-    const gambar = req.file ? toPublicUploadUrl(req.file, 'posts') : '/uploads/public/berita-default.svg';
+    const gambar = req.file ? await savePublicUploadToDb(req.file, 'posts', req.user.id) : '/uploads/public/berita-default.svg';
     const publishedAt =
       parsed.status === 'published'
         ? (parsed.published_at ? new Date(parsed.published_at) : new Date())
@@ -200,7 +200,7 @@ async function adminUpdatePost(req, res, next) {
     const existing = existingRows[0];
     const parsed = postSchema.parse(req.body);
     const slug = parsed.judul !== existing.judul ? await ensureUniqueSlug(parsed.judul, id) : existing.slug;
-    const gambar = req.file ? toPublicUploadUrl(req.file, 'posts') : existing.gambar;
+    const gambar = req.file ? await savePublicUploadToDb(req.file, 'posts', req.user.id) : existing.gambar;
     const publishedAt =
       parsed.status === 'published'
         ? (parsed.published_at ? new Date(parsed.published_at) : existing.published_at || new Date())

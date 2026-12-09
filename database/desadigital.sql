@@ -27,6 +27,8 @@ DROP TABLE IF EXISTS `products`;
 DROP TABLE IF EXISTS `product_categories`;
 DROP TABLE IF EXISTS `complaints`;
 DROP TABLE IF EXISTS `emergency_reports`;
+DROP TABLE IF EXISTS `uploaded_files`;
+DROP TABLE IF EXISTS `surat_application_documents`;
 DROP TABLE IF EXISTS `surat_applications`;
 DROP TABLE IF EXISTS `service_types`;
 DROP TABLE IF EXISTS `village_profile`;
@@ -128,6 +130,38 @@ CREATE TABLE `surat_applications` (
   CONSTRAINT `fk_surat_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_surat_service_type` FOREIGN KEY (`service_type_id`) REFERENCES `service_types` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_surat_processed_by` FOREIGN KEY (`processed_by`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `surat_application_documents` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `application_id` BIGINT UNSIGNED NOT NULL,
+  `original_name` VARCHAR(255) NOT NULL,
+  `mime_type` VARCHAR(120) NOT NULL DEFAULT 'application/pdf',
+  `file_size` BIGINT UNSIGNED NOT NULL,
+  `file_data` LONGBLOB NOT NULL,
+  `is_draft` TINYINT(1) NOT NULL DEFAULT 0,
+  `created_by` BIGINT UNSIGNED NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_surat_document_application` (`application_id`),
+  CONSTRAINT `fk_surat_document_application` FOREIGN KEY (`application_id`)
+    REFERENCES `surat_applications` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `uploaded_files` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `storage_key` VARCHAR(255) NOT NULL,
+  `visibility` ENUM('public', 'private') NOT NULL DEFAULT 'public',
+  `folder` VARCHAR(60) NOT NULL,
+  `original_name` VARCHAR(255) NOT NULL,
+  `mime_type` VARCHAR(120) NOT NULL,
+  `file_size` BIGINT UNSIGNED NOT NULL,
+  `file_data` LONGBLOB NOT NULL,
+  `created_by` BIGINT UNSIGNED NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_uploaded_files_storage_key` (`storage_key`),
+  KEY `idx_uploaded_files_visibility_folder` (`visibility`, `folder`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------

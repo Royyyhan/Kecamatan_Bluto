@@ -51,9 +51,9 @@ function makeStorage(targetDir) {
   });
 }
 
-function createUploader({ dir, allowedMimes, maxSizeMb = 5 }) {
+function createUploader({ dir, allowedMimes, maxSizeMb = 5, memoryStorage = true }) {
   return multer({
-    storage: makeStorage(dir),
+    storage: memoryStorage ? multer.memoryStorage() : makeStorage(dir),
     limits: {
       fileSize: maxSizeMb * 1024 * 1024,
     },

@@ -2,7 +2,7 @@ const { pool } = require('../config/database');
 const { productCreateSchema, productStatusSchema } = require('../validators/schemas');
 const { successResponse, errorResponse, parsePagination } = require('../utils/apiResponse');
 const { recordAuditLog } = require('../utils/auditLogger');
-const { toPublicUploadUrl } = require('../middlewares/upload');
+const { savePublicUploadToDb } = require('../utils/fileStorage');
 
 async function listCategories(_req, res, next) {
   try {
@@ -135,7 +135,7 @@ async function createProduct(req, res, next) {
       return errorResponse(res, { statusCode: 404, message: 'Kategori produk tidak ditemukan.' });
     }
 
-    const fotoUrl = req.file ? toPublicUploadUrl(req.file, 'products') : '/uploads/public/produk-default.svg';
+    const fotoUrl = req.file ? await savePublicUploadToDb(req.file, 'products', req.user.id) : '/uploads/public/produk-default.svg';
     const initialStatus = req.user.role === 'admin' ? 'published' : 'pending';
     const kontak = parsed.kontak_penjual || req.user.no_hp;
 
@@ -187,7 +187,7 @@ async function updateProduct(req, res, next) {
     }
 
     const parsed = productCreateSchema.parse(req.body);
-    const fotoUrl = req.file ? toPublicUploadUrl(req.file, 'products') : existing.foto;
+    const fotoUrl = req.file ? await savePublicUploadToDb(req.file, 'products', req.user.id) : existing.foto;
     const nextStatus = req.user.role === 'admin' ? existing.status : 'pending';
 
     await pool.execute(

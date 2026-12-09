@@ -4,7 +4,8 @@ const { emergencyCreateSchema, emergencyStatusSchema } = require('../validators/
 const { successResponse, errorResponse, parsePagination } = require('../utils/apiResponse');
 const { recordAuditLog } = require('../utils/auditLogger');
 const { notifyAdmins, notifyUser } = require('../utils/notifications');
-const { toPrivateUploadPath, resolvePrivateFile } = require('../middlewares/upload');
+const { resolvePrivateFile } = require('../middlewares/upload');
+const { savePrivateUploadToDb, getUploadedFileByKey } = require('../utils/fileStorage');
 
 async function listUserEmergency(req, res, next) {
   try {
@@ -48,7 +49,7 @@ async function listUserEmergency(req, res, next) {
 async function createEmergency(req, res, next) {
   try {
     const parsed = emergencyCreateSchema.parse(req.body);
-    const fotoPath = req.file ? toPrivateUploadPath(req.file, 'emergency') : null;
+    const fotoPath = req.file ? await savePrivateUploadToDb(req.file, 'emergency', req.user.id) : null;
 
     const [result] = await pool.execute(
       `INSERT INTO emergency_reports (user_id, jenis_kejadian, judul, lokasi, deskripsi, foto, status)
@@ -112,6 +113,10 @@ async function getEmergencyFoto(req, res, next) {
     }
     if (req.user.role !== 'admin' && rows[0].user_id !== req.user.id) {
       return errorResponse(res, { statusCode: 403, message: 'Akses ditolak.' });
+    }
+    const dbFile = await getUploadedFileByKey(rows[0].foto, 'private');
+    if (dbFile) {
+      return res.type(dbFile.mime_type || 'application/octet-stream').send(dbFile.file_data);
     }
     const fullPath = resolvePrivateFile(rows[0].foto);
     if (!fullPath || !fs.existsSync(fullPath)) {

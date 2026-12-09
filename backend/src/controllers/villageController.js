@@ -3,7 +3,7 @@ const { profilDesaSchema } = require('../validators/schemas');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
 const { safeJsonParse } = require('../utils/slugify');
 const { recordAuditLog } = require('../utils/auditLogger');
-const { toPublicUploadUrl } = require('../middlewares/upload');
+const { savePublicUploadToDb } = require('../utils/fileStorage');
 
 async function getPublicProfilDesa(_req, res, next) {
   try {
@@ -48,10 +48,10 @@ async function adminUpdateProfilDesa(req, res, next) {
     const logoFile = req.files?.logo?.[0];
     const bannerFile = req.files?.banner?.[0];
     const logoUrl = logoFile
-      ? toPublicUploadUrl(logoFile, 'village')
+      ? await savePublicUploadToDb(logoFile, 'village', req.user.id)
       : existingRows[0]?.logo || '/uploads/public/logo-desadigital.svg';
     const bannerUrl = bannerFile
-      ? toPublicUploadUrl(bannerFile, 'village')
+      ? await savePublicUploadToDb(bannerFile, 'village', req.user.id)
       : existingRows[0]?.banner || '/uploads/public/banner-desa.svg';
 
     if (existingRows.length === 0) {
@@ -158,7 +158,7 @@ async function adminCreateGallery(req, res, next) {
     if (!req.file) {
       return errorResponse(res, { statusCode: 400, message: 'Foto galeri wajib diunggah.' });
     }
-    const gambar = toPublicUploadUrl(req.file, 'gallery');
+    const gambar = await savePublicUploadToDb(req.file, 'gallery', req.user.id);
     const [result] = await pool.execute(
       `INSERT INTO gallery_items (judul, kategori, gambar, deskripsi, tanggal, status, created_by)
        VALUES (?, ?, ?, ?, ?, 'published', ?)`,

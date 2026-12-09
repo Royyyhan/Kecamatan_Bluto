@@ -8,6 +8,7 @@ const config = require('./config/env');
 const { apiRateLimiter } = require('./middlewares/rateLimiter');
 const { notFoundHandler, errorHandler } = require('./middlewares/errorHandler');
 const { UPLOADS_ROOT } = require('./middlewares/upload');
+const { getUploadedFileByKey } = require('./utils/fileStorage');
 
 const authRoutes = require('./routes/authRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
@@ -39,8 +40,18 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use('/api', apiRateLimiter);
 
-// Hanya file publik (gambar berita, produk, galeri, profil desa) yang disajikan secara statis.
+// Hanya file publik (gambar berita, produk, galeri, profil desa) yang disajikan secara statis dari database.
 // Dokumen pribadi (lampiran surat, hasil surat, foto emergency) dilayani lewat endpoint terotentikasi.
+app.get('/uploads/public/*', async (req, res, next) => {
+  try {
+    const file = await getUploadedFileByKey(req.path, 'public');
+    if (!file) return next();
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.type(file.mime_type || 'application/octet-stream').send(file.file_data);
+  } catch (err) {
+    next(err);
+  }
+});
 app.use('/uploads/public', express.static(path.join(UPLOADS_ROOT, 'public')));
 
 app.get('/api/health', (_req, res) => {

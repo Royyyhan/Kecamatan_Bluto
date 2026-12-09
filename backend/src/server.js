@@ -1,6 +1,15 @@
 const app = require('./app');
 const config = require('./config/env');
-const { testDatabaseConnection, ensureNotificationsTable, ensureSuratUrgencyColumn, ensureOfficialSuratTemplates } = require('./config/database');
+const {
+  testDatabaseConnection,
+  ensureNotificationsTable,
+  ensureSuratUrgencyColumn,
+  ensureOfficialSuratTemplates,
+  ensureSuratDocumentBlobsTable,
+  migrateSuratDocumentsToDatabase,
+  ensureUploadedFilesTable,
+  migrateUploadsFolderToDatabase,
+} = require('./config/database');
 const { generateMissingApprovedSuratPdfs, moveDraftOnlyCompletedSuratBackToReview } = require('./controllers/suratController');
 
 async function startServer() {
@@ -9,6 +18,10 @@ async function startServer() {
     await ensureNotificationsTable();
     await ensureSuratUrgencyColumn();
     await ensureOfficialSuratTemplates();
+    await ensureSuratDocumentBlobsTable();
+    await ensureUploadedFilesTable();
+    await migrateSuratDocumentsToDatabase();
+    await migrateUploadsFolderToDatabase();
     await moveDraftOnlyCompletedSuratBackToReview();
     await generateMissingApprovedSuratPdfs();
     console.log(`[Database] Koneksi MySQL (${config.db.database}) berhasil.`);
